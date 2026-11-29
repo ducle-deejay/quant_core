@@ -1,6 +1,5 @@
 [tool.uv.workspace]
 members = ["src/*"]
-exclude = ["src/alpha-core"]
 
 [tool.uv.sources]
 market-data = { workspace = true }

@@ -9,7 +9,6 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "alpha-core",
     "market-data",
     "methodica",
     "nautilus-bridge",
@@ -22,11 +21,6 @@ dev = [
     { name = "tabulate", specifier = ">=0.10.0" },
     { name = "uvloop", specifier = ">=0.22.0" },
 ]
-
-[[package]]
-name = "alpha-core"
-version = "0.1.0"
-source = { editable = "src/alpha_core" }
 
 [[package]]
 name = "attrs"
