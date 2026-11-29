@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from methodica.dsl import compute
+from methodica.core.dsl import compute
 
 
 @pytest.fixture

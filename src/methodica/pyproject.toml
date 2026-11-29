@@ -19,5 +19,6 @@ packages = [
     "methodica.alpha_miner",
     "methodica.backtest",
     "methodica.common",
-    "methodica.dsl",
+    "methodica.core",
+    "methodica.core.dsl",
 ]

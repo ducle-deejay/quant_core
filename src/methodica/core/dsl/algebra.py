@@ -3,7 +3,7 @@ import copy
 import heapq
 import inspect
 
-from methodica.dsl.operators import OPERATORS
+from methodica.core.dsl.operators import OPERATORS
 
 SERIES_PARAM_NAMES = ("x", "y")
 WINDOW_PARAM_NAMES = ("d", "w", "span")

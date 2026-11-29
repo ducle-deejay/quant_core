@@ -4,10 +4,8 @@ import copy
 import numpy as np
 import pandas as pd
 
-from methodica.common.dataset import forward_return
-from methodica.common.metrics import ic
-from methodica.common.signals import raw_signal
-from methodica.dsl.algebra import OPERATOR_ARG_KINDS, canonical_form, negate, tree_depth
+from methodica.core.evaluation import compute_signal, forward_return, ic
+from methodica.core.dsl.algebra import OPERATOR_ARG_KINDS, canonical_form, negate, tree_depth
 
 WINDOW_LENGTHS = (5, 10, 20, 40, 60)
 ARITHMETIC_OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
@@ -101,7 +99,7 @@ def crossover(receiver, donor, max_depth, rng):
 
 def expression_ic(tree, data, fwd_ret, in_fit):
     with np.errstate(all="ignore"):
-        value = ic(raw_signal(ast.unparse(tree), data)[in_fit], fwd_ret)
+        value = ic(compute_signal(ast.unparse(tree), data)[in_fit], fwd_ret)
     return float(value) if np.isfinite(value) else 0.0
 
 

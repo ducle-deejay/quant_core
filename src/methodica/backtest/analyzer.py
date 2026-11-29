@@ -6,7 +6,7 @@ from nautilus_trader.analysis import (
     SharpeRatio,
 )
 
-from methodica.common.metrics import turnover
+from methodica.core.evaluation import turnover
 from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.analyzer import ordered_stats
 from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics

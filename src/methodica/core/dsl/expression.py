@@ -2,7 +2,7 @@ import ast
 
 import pandas as pd
 
-from methodica.dsl.operators import OPERATORS
+from methodica.core.dsl.operators import OPERATORS
 
 _BINARY_OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
 
