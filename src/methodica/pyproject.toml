@@ -7,6 +7,7 @@ name = "methodica"
 version = "0.2.0"
 requires-python = ">=3.14"
 dependencies = [
+    "deap>=1.4.4",
     "nautilus-bridge>=0.6.0",
     "pandas>=2.3.3",
 ]

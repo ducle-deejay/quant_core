@@ -4,10 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from methodica.alpha_miner.genetic import evolve, random_expression
+from methodica.alpha_miner.algorithms import evolve, hall_of_fame
+from methodica.alpha_miner.search_space import build_primitive_set
+from methodica.core.dsl import compute
+from methodica.core.dsl.validator import validate
 from methodica.core.dsl.grammar import tree_depth
 from methodica.core.dsl.rewriter import canonical_form, negate
-from methodica.core.dsl import compute
+from methodica.core.labeler import forward_return
+from methodica.core.signal_processor import compute_signal
 
 
 @pytest.fixture
@@ -24,33 +28,84 @@ def bars():
     }, index=pd.date_range("2021-01-04 02:00", periods=500, freq="min", tz="UTC"))
 
 
-def test_random_expression_is_valid_dsl(bars):
-    rng = np.random.default_rng(1)
-    for _ in range(200):
-        result = compute(ast.unparse(random_expression(3, list(bars.columns), rng)), bars)
-        assert len(result) == len(bars)
+def abs_ic(bars):
+    fwd_ret = forward_return(bars.close, 10)
+
+    def fitness(alpha):
+        with np.errstate(all="ignore"):
+            value = compute_signal(alpha, bars).corr(fwd_ret)
+        return abs(value) if np.isfinite(value) else 0.0
+
+    return fitness
 
 
-def test_evolve_is_reproducible_with_same_seed(bars):
-    first = evolve(bars, population=20, top_k=5, seed=7)
-    second = evolve(bars, population=20, top_k=5, seed=7)
-
-    pd.testing.assert_frame_equal(first, second)
-    assert len(first) == 5
-    assert (first.ic >= 0).all()
+@pytest.fixture
+def pset():
+    return build_primitive_set(horizon=10)
 
 
-def test_evolve_with_constant_seeds_yields_valid_dsl(bars):
+def test_evolve_is_reproducible_with_same_seed(bars, pset):
+    first = evolve(abs_ic(bars), pset, population_size=20, seed=7)
+    second = evolve(abs_ic(bars), pset, population_size=20, seed=7)
+
+    assert first == second
+
+
+def test_evolve_with_constant_seeds_yields_valid_dsl(bars, pset):
     seeds = [
         "(ewma(close, 12) - ewma(close, 26) - ewma(ewma(close, 12) - ewma(close, 26), 9)) / ewm_std(ts_delta(close, 1), 26)",
         "(close - ts_min(low, 40)) / (ts_max(high, 40) - ts_min(low, 40)) - 0.5",
         "-ewma((2 * close - high - low) / (high - low + 0.1), 5)",
     ]
-    result = evolve(bars, seeds=seeds, population=20, top_k=20, seed=0)
+    scores = evolve(abs_ic(bars), pset, seeds=seeds, population_size=20, seed=0)
 
-    assert len(result) == 20
-    for expression in result.expression:
+    for expression in scores:
         compute(expression, bars)
+
+
+def test_evolve_scores_only_valid_alphas(bars, pset):
+    scored = []
+
+    def fitness(alpha):
+        scored.append(alpha)
+        return abs_ic(bars)(alpha)
+
+    evolve(fitness, pset, population_size=20, generations=3, seed=1)
+
+    assert scored
+    for alpha in scored:
+        validate(alpha)
+
+
+def test_evolve_keeps_the_best_alpha_seen_even_if_it_leaves_the_population(pset):
+    best = "ts_delta(close, 5) / ts_std(close, 20)"
+
+    scores = evolve(lambda alpha: float(alpha == best), pset, seeds=[best], population_size=20, generations=5, elite_size=0, seed=0)
+
+    assert max(scores, key=scores.get) == best
+
+
+def test_hall_of_fame_keeps_one_alpha_per_group_and_rejects_rare_signals():
+    rng = np.random.default_rng(0)
+    periods = 5_000
+    market = pd.Series(rng.normal(size=periods))
+    strong = market + rng.normal(size=periods)
+    signals = {
+        "strong": strong,
+        "strong_copy": strong * 1.01,
+        "rare": pd.Series(np.where(np.arange(periods) < 50, rng.normal(size=periods), np.nan)),
+    }
+    for name in range(30):
+        signals[f"noise_{name}"] = pd.Series(rng.normal(size=periods))
+
+    def strategy_returns(name):
+        returns = (signals[name] * market * 0.01).fillna(0.0)
+        return returns * (np.sign(returns.mean()) or 1.0)
+
+    scores = {"strong": 3.0, "strong_copy": 2.9, "rare": 2.8, **{f"noise_{name}": 1.0 for name in range(30)}}
+    accepted = hall_of_fame(scores, signals.__getitem__, 0.3, strategy_returns)
+
+    assert accepted.expression.tolist() == ["strong"]
 
 
 def _canonical(expression):
