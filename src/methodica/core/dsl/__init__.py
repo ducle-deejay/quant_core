@@ -1,3 +1,3 @@
-from methodica.core.dsl.expression import compute
+from methodica.core.dsl.interpreter import compute
 
 __all__ = ["compute"]

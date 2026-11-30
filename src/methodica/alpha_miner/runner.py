@@ -1,6 +1,6 @@
 from methodica.alpha_miner.genetic import evolve
 from methodica.common.dataset import load_bars, session_bars
-from methodica.core.evaluation import fit_mask
+from methodica.core.labeler import fit_mask
 
 
 def run_alpha_miner(*, instrument_id, seeds=(), horizon=10, population=100, top_k=10, max_depth=3, seed=0):

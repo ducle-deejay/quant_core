@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from methodica.alpha_miner.genetic import evolve, random_expression
-from methodica.core.dsl.algebra import canonical_form, negate, tree_depth
+from methodica.core.dsl.grammar import tree_depth
+from methodica.core.dsl.rewriter import canonical_form, negate
 from methodica.core.dsl import compute
 
 

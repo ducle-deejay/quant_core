@@ -1,8 +1,12 @@
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from methodica.core.dsl import compute
+from methodica.core.dsl.operators import OPERATORS
+from methodica.core.dsl.types import OPERATOR_TYPES
 
 
 @pytest.fixture
@@ -42,3 +46,9 @@ def test_expression_matches_hand_written_alpha(bars):
 def test_rejects_expression_outside_whitelist(bars, expression):
     with pytest.raises(ValueError):
         compute(expression, bars)
+
+
+def test_every_operator_declares_one_type_per_parameter():
+    for name, operator in OPERATORS.items():
+        argument_types, _ = OPERATOR_TYPES[name]
+        assert len(inspect.signature(operator).parameters) == len(argument_types), name

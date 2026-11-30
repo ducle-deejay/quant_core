@@ -4,12 +4,17 @@ import copy
 import numpy as np
 import pandas as pd
 
-from methodica.core.evaluation import compute_signal, forward_return, ic
-from methodica.core.dsl.algebra import OPERATOR_ARG_KINDS, canonical_form, negate, tree_depth
+from methodica.core.dsl.grammar import tree_depth
+from methodica.core.dsl.operators import OPERATORS
+from methodica.core.dsl.rewriter import canonical_form, negate
+from methodica.core.dsl.types import OPERATOR_TYPES, SERIES
+from methodica.core.labeler import forward_return
+from methodica.core.metrics import ic
+from methodica.core.signal_processor import compute_signal
 
 WINDOW_LENGTHS = (5, 10, 20, 40, 60)
 ARITHMETIC_OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
-OPERATOR_NAMES = list(OPERATOR_ARG_KINDS)
+OPERATOR_NAMES = list(OPERATORS)
 
 
 def choose(rng, options):
@@ -36,8 +41,8 @@ def _random_subtree(depth, fields, rng):
         )
     operator_name = choose(rng, OPERATOR_NAMES)
     args = [
-        _random_subtree(depth - 1, fields, rng) if arg_kind == "series" else ast.Constant(value=choose(rng, WINDOW_LENGTHS))
-        for arg_kind in OPERATOR_ARG_KINDS[operator_name]
+        _random_subtree(depth - 1, fields, rng) if arg_kind == SERIES else ast.Constant(value=choose(rng, WINDOW_LENGTHS))
+        for arg_kind in OPERATOR_TYPES[operator_name][0]
     ]
     return ast.Call(func=_name_node(operator_name), args=args, keywords=[])
 
@@ -58,7 +63,7 @@ def _series_positions(tree):
                 candidates = [(node, "operand", None)]
             case ast.Call(func=ast.Name(id=operator_name)):
                 candidates = [
-                    (node, "args", i) for i, arg_kind in enumerate(OPERATOR_ARG_KINDS[operator_name]) if arg_kind == "series"
+                    (node, "args", i) for i, arg_kind in enumerate(OPERATOR_TYPES[operator_name][0]) if arg_kind == SERIES
                 ]
             case _:
                 candidates = []

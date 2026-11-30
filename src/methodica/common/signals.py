@@ -1,7 +1,7 @@
 import pandas as pd
 
 from methodica.common.dataset import session_bars
-from methodica.core.evaluation import compute_signal
+from methodica.core.signal_processor import compute_signal
 
 
 def aligned_signals(alphas, src, index):

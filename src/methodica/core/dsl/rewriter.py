@@ -1,29 +1,11 @@
 import ast
 import copy
 import heapq
-import inspect
 
-from methodica.core.dsl.operators import OPERATORS
+from methodica.core.dsl.grammar import tree_depth
 
-SERIES_PARAM_NAMES = ("x", "y")
-WINDOW_PARAM_NAMES = ("d", "w", "span")
 COMMUTATIVE_OPS = (ast.Add, ast.Mult)
 MULTIPLICATIVE_OPS = (ast.Mult, ast.Div)
-
-
-def _arg_kinds(operator_name, operator):
-    kinds = []
-    for param_name in inspect.signature(operator).parameters:
-        if param_name in SERIES_PARAM_NAMES:
-            kinds.append("series")
-        elif param_name in WINDOW_PARAM_NAMES:
-            kinds.append("window")
-        else:
-            raise ValueError(f"Operator {operator_name} has unknown parameter name: {param_name}")
-    return tuple(kinds)
-
-
-OPERATOR_ARG_KINDS = {name: _arg_kinds(name, operator) for name, operator in OPERATORS.items()}
 
 
 def _negation(node):
@@ -32,22 +14,6 @@ def _negation(node):
 
 def _is_negation(node):
     return isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub)
-
-
-def tree_depth(node):
-    match node:
-        case ast.Expression(body=body):
-            return tree_depth(body)
-        case ast.UnaryOp(operand=operand):
-            return tree_depth(operand)
-        case ast.BinOp(left=left, right=right):
-            return 1 + max(tree_depth(left), tree_depth(right))
-        case ast.Call(func=ast.Name(id=operator_name), args=args):
-            return 1 + max(
-                tree_depth(arg) for arg, arg_kind in zip(args, OPERATOR_ARG_KINDS[operator_name]) if arg_kind == "series"
-            )
-        case _:
-            return 0
 
 
 def _chain_operands(node, op_type):
