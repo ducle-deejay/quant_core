@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from methodica.alpha_miner.algorithms import evolve, hall_of_fame
+from methodica.alpha_miner.adapter import to_tree
+from methodica.alpha_miner.algorithms import evaluate, evolve, hall_of_fame
 from methodica.alpha_miner.search_space import build_primitive_set
 from methodica.core.dsl import compute
 from methodica.core.dsl.validator import validate
@@ -100,6 +101,16 @@ def test_evolve_scores_each_alpha_once(bars, pset):
 
     keys = [dedup_key(expression) for expression in scores]
     assert len(keys) == len(set(keys))
+
+
+def test_evaluate_scores_undefined_fitness_as_zero_and_counts_it(pset):
+    trees = [to_tree(expression, pset) for expression in ("close", "volume")]
+    scores = {}
+
+    new_alphas, fitness_undefined = evaluate(trees, scores, lambda alpha: float("nan") if alpha == "volume" else 1.0)
+
+    assert scores == {"close": 1.0, "volume": 0.0}
+    assert (new_alphas, fitness_undefined) == (2, 1)
 
 
 def test_evolve_scores_only_valid_alphas(bars, pset):

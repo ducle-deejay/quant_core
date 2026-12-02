@@ -64,6 +64,6 @@ def compile_fitness(expression, fit_signal, fwd_ret, horizon, pool=None):
             signal = fit_signal(alpha)
             values = {name: METRICS[name](alpha, signal, fwd_ret, horizon, pool) for name in used}
             value = eval(code, {"__builtins__": {}}, {**FUNCTIONS, **values})
-        return float(value) if np.isfinite(value) else 0.0
+        return float(value)
 
     return fitness
