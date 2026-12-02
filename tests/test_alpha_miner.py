@@ -1,4 +1,7 @@
 import ast
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -61,6 +64,35 @@ def test_evolve_with_constant_seeds_yields_valid_dsl(bars, pset):
 
     for expression in scores:
         compute(expression, bars)
+
+
+EVOLVE_IN_A_NEW_PROCESS = """
+import numpy as np
+import pandas as pd
+from methodica.alpha_miner.algorithms import evolve
+from methodica.alpha_miner.search_space import build_primitive_set
+from methodica.core.dsl import compute
+
+rng = np.random.default_rng(0)
+close = pd.Series(1_000 + rng.normal(size=2_000).cumsum())
+bars = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": rng.integers(1, 100, size=2_000).astype(float)})
+fwd_ret = close.shift(-10) / close - 1
+
+def fitness(alpha):
+    with np.errstate(all="ignore"):
+        value = compute(alpha, bars).corr(fwd_ret)
+    return abs(value)
+
+print(sorted(evolve(fitness, build_primitive_set(horizon=10), population_size=30, generations=3).items()))
+"""
+
+
+def test_evolve_is_reproducible_across_processes():
+    outputs = {
+        subprocess.run([sys.executable, "-c", EVOLVE_IN_A_NEW_PROCESS], env={**os.environ, "PYTHONHASHSEED": str(hash_seed)}, capture_output=True, text=True, check=True).stdout
+        for hash_seed in range(4)
+    }
+    assert len(outputs) == 1
 
 
 def test_evolve_scores_each_alpha_once(bars, pset):

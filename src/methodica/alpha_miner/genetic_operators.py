@@ -1,5 +1,6 @@
 import copy
 import random
+from collections import defaultdict
 
 from deap import gp
 
@@ -34,8 +35,25 @@ def _limit_depth(child, parent, max_depth):
     return child if acceptable else copy.deepcopy(parent)
 
 
+def _one_point_crossover(receiver, donor):
+    """gp.cxOnePoint picks the node type from a set of classes, whose order differs between processes (deap/gp.py); this picks it from a sorted list."""
+    receiver_nodes, donor_nodes = defaultdict(list), defaultdict(list)
+    for index, node in enumerate(receiver[1:], 1):
+        receiver_nodes[node.ret].append(index)
+    for index, node in enumerate(donor[1:], 1):
+        donor_nodes[node.ret].append(index)
+    types = sorted(receiver_nodes.keys() & donor_nodes.keys(), key=lambda type_: type_.__name__)
+    if not types:
+        return receiver
+    type_ = random.choice(types)
+    receiver_subtree = receiver.searchSubtree(random.choice(receiver_nodes[type_]))
+    donor_subtree = donor.searchSubtree(random.choice(donor_nodes[type_]))
+    receiver[receiver_subtree] = donor[donor_subtree]
+    return receiver
+
+
 def crossover(receiver, donor, max_depth):
-    child, _ = gp.cxOnePoint(copy.deepcopy(receiver), copy.deepcopy(donor))
+    child = _one_point_crossover(copy.deepcopy(receiver), copy.deepcopy(donor))
     return _limit_depth(child, receiver, max_depth)
 
 
