@@ -10,6 +10,8 @@ from nautilus_bridge.analyzer.statistics import NANOS_PER_YEAR, TRADING_DAYS_PER
 
 from methodica.core.signal_processor import orthogonalize
 
+EULER_MASCHERONI = 0.5772156649015329
+
 
 def ic(signal, fwd_ret):
     return signal.corr(fwd_ret)
@@ -59,30 +61,27 @@ def residual_tstat(signal, fwd_ret, horizon, pool):
     return ic_tstat(residual, fwd_ret, horizon) * residual.std() / signal[residual.index].std()
 
 
-EULER_MASCHERONI = 0.5772156649015329
-
-
-def period_sharpe(returns):
+def sharpe_per_period(returns):
     std = returns.std()
     return returns.mean() / std if std > 0 else 0.0
 
 
-def luck_sharpe(sharpes):
+def expected_max_sharpe(sharpes):
     if len(sharpes) < 2:
         return 0.0
     normal = NormalDist()
     trials = len(sharpes)
-    expected_maximum = (1 - EULER_MASCHERONI) * normal.inv_cdf(1 - 1 / trials) + EULER_MASCHERONI * normal.inv_cdf(1 - 1 / (trials * math.e))
-    return float(np.std(sharpes, ddof=1)) * expected_maximum
+    expected_max_standard_normal = (1 - EULER_MASCHERONI) * normal.inv_cdf(1 - 1 / trials) + EULER_MASCHERONI * normal.inv_cdf(1 - 1 / (trials * math.e))
+    return float(np.std(sharpes, ddof=1)) * expected_max_standard_normal
 
 
-def deflated_sharpe(returns, luck):
-    sharpe = period_sharpe(returns)
+def deflated_sharpe(returns, expected_max):
+    sharpe = sharpe_per_period(returns)
     skew, kurtosis = returns.skew(), returns.kurt() + 3
     variance = 1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2
     if not variance > 0:
         return 0.0
-    return NormalDist().cdf((sharpe - luck) * math.sqrt(len(returns) - 1) / math.sqrt(variance))
+    return NormalDist().cdf((sharpe - expected_max) * math.sqrt(len(returns) - 1) / math.sqrt(variance))
 
 
 def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool=None):

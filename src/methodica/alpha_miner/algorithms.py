@@ -8,7 +8,7 @@ from methodica.alpha_miner.adapter import to_expression, to_tree
 from methodica.alpha_miner.genetic_operators import crossover, mutate, random_tree
 from methodica.core.dsl.rewriter import dedup_key, simplify
 from methodica.core.dsl.validator import validate
-from methodica.core.metrics import deflated_sharpe, luck_sharpe, period_sharpe
+from methodica.core.metrics import deflated_sharpe, expected_max_sharpe, sharpe_per_period
 
 
 def _simplified_tree(expression, pset):
@@ -58,54 +58,54 @@ def select_tournament(trees, scores, tournament_size):
     return max(contestants, key=lambda tree: scores[to_expression(tree)])
 
 
-def _standardized_columns(expressions, niche_signal):
-    values = np.column_stack([np.asarray(niche_signal(expression), dtype=float) for expression in expressions])
+def _standardized_columns(expressions, sampled_signal):
+    values = np.column_stack([np.asarray(sampled_signal(expression), dtype=float) for expression in expressions])
     with np.errstate(all="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         values = (values - np.nanmean(values, axis=0)) / np.nanstd(values, axis=0)
     return np.nan_to_num(values)
 
 
-def shared_scores(trees, scores, niche_signal, niche_radius):
+def shared_fitness(trees, scores, sampled_signal, max_correlation):
     expressions = [to_expression(tree) for tree in trees]
-    values = _standardized_columns(expressions, niche_signal)
+    values = _standardized_columns(expressions, sampled_signal)
     similarity = np.abs(values.T @ values) / len(values)
     np.fill_diagonal(similarity, 1.0)
-    niche_counts = np.clip(1 - (1 - similarity) / niche_radius, 0, None).sum(axis=1)
+    niche_counts = np.clip(1 - (1 - similarity) / (1 - max_correlation), 0, None).sum(axis=1)
     return {expression: scores[expression] / niche_count for expression, niche_count in zip(expressions, niche_counts)}
 
 
-def next_generation(trees, scores, size, pset, max_depth, tournament_size, elite_size, selection_scores, seen):
+def next_generation(trees, scores, size, pset, max_depth, tournament_size, elite_size, selection_fitness, seen):
     def breed():
         if random.random() < 0.5:
-            parent_a = select_tournament(trees, selection_scores, tournament_size)
-            parent_b = select_tournament(trees, selection_scores, tournament_size)
+            parent_a = select_tournament(trees, selection_fitness, tournament_size)
+            parent_b = select_tournament(trees, selection_fitness, tournament_size)
             return to_expression(crossover(parent_a, parent_b, max_depth))
-        return to_expression(mutate(select_tournament(trees, selection_scores, tournament_size), pset, max_depth))
+        return to_expression(mutate(select_tournament(trees, selection_fitness, tournament_size), pset, max_depth))
 
     return _fill(_rank(trees, scores)[:elite_size], size, breed, pset, seen)
 
 
-def group_representatives(expressions, niche_signal, niche_radius):
-    values = _standardized_columns(expressions, niche_signal)
-    representatives = []
+def best_per_cluster(expressions, sampled_signal, max_correlation):
+    values = _standardized_columns(expressions, sampled_signal)
+    cluster_bests = []
     for column, column_values in enumerate(values.T):
-        if all(abs(column_values @ values[:, other]) / len(values) < 1 - niche_radius for other in representatives):
-            representatives.append(column)
-    return [expressions[column] for column in representatives]
+        if all(abs(column_values @ values[:, other]) / len(values) < max_correlation for other in cluster_bests):
+            cluster_bests.append(column)
+    return [expressions[column] for column in cluster_bests]
 
 
-def hall_of_fame(scores, niche_signal, niche_radius, strategy_returns, confidence=0.95):
+def hall_of_fame(scores, sampled_signal, max_correlation, residual_returns, min_deflated_sharpe=0.95):
     ranked = [expression for expression, score in sorted(scores.items(), key=lambda item: item[1], reverse=True) if score > 0]
-    representatives = group_representatives(ranked, niche_signal, niche_radius)
-    returns = {expression: strategy_returns(expression) for expression in representatives}
-    luck = luck_sharpe([period_sharpe(series) for series in returns.values()])
-    rows = [(expression, scores[expression], deflated_sharpe(series * (np.sign(series.mean()) or 1.0), luck)) for expression, series in returns.items()]
+    cluster_bests = best_per_cluster(ranked, sampled_signal, max_correlation)
+    returns = {expression: residual_returns(expression) for expression in cluster_bests}
+    expected_max = expected_max_sharpe([sharpe_per_period(series) for series in returns.values()])
+    rows = [(expression, scores[expression], deflated_sharpe(series * (np.sign(series.mean()) or 1.0), expected_max)) for expression, series in returns.items()]
     table = pd.DataFrame(rows, columns=["expression", "fitness", "deflated_sharpe"])
-    return table[table.deflated_sharpe >= confidence].reset_index(drop=True)
+    return table[table.deflated_sharpe >= min_deflated_sharpe].reset_index(drop=True)
 
 
-def evolve(fitness, pset, seeds=(), population_size=100, max_depth=3, seed=0, tournament_size=3, elite_size=2, generations=20, niche_signal=None, niche_radius=0.3):
+def evolve(fitness, pset, seeds=(), population_size=100, max_depth=3, seed=0, tournament_size=3, elite_size=2, generations=20, sampled_signal=None, max_correlation=0.7):
     random.seed(seed)
     scores = {}
     seen = {}
@@ -113,8 +113,8 @@ def evolve(fitness, pset, seeds=(), population_size=100, max_depth=3, seed=0, to
     trees = initialize_population(seeds, population_size, pset, max_depth, seen)
     evaluate(trees, scores, fitness)
     for _ in range(generations):
-        selection_scores = shared_scores(trees, scores, niche_signal, niche_radius) if niche_signal else scores
-        trees = next_generation(trees, scores, population_size, pset, max_depth, tournament_size, elite_size, selection_scores, seen)
+        selection_fitness = shared_fitness(trees, scores, sampled_signal, max_correlation) if sampled_signal else scores
+        trees = next_generation(trees, scores, population_size, pset, max_depth, tournament_size, elite_size, selection_fitness, seen)
         evaluate(trees, scores, fitness)
 
     return scores
