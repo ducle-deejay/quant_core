@@ -93,7 +93,7 @@ def hall_of_fame(scores, niche_signal, niche_radius, strategy_returns, confidenc
     representatives = group_representatives(ranked, niche_signal, niche_radius)
     returns = {expression: strategy_returns(expression) for expression in representatives}
     luck = luck_sharpe([period_sharpe(series) for series in returns.values()])
-    rows = [(expression, scores[expression], deflated_sharpe(series, luck)) for expression, series in returns.items()]
+    rows = [(expression, scores[expression], deflated_sharpe(series * (np.sign(series.mean()) or 1.0), luck)) for expression, series in returns.items()]
     table = pd.DataFrame(rows, columns=["expression", "fitness", "deflated_sharpe"])
     return table[table.deflated_sharpe >= confidence].reset_index(drop=True)
 

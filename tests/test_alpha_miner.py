@@ -99,13 +99,26 @@ def test_hall_of_fame_keeps_one_alpha_per_group_and_rejects_rare_signals():
         signals[f"noise_{name}"] = pd.Series(rng.normal(size=periods))
 
     def strategy_returns(name):
-        returns = (signals[name] * market * 0.01).fillna(0.0)
-        return returns * (np.sign(returns.mean()) or 1.0)
+        return (signals[name] * market * 0.01).fillna(0.0)
 
     scores = {"strong": 3.0, "strong_copy": 2.9, "rare": 2.8, **{f"noise_{name}": 1.0 for name in range(30)}}
     accepted = hall_of_fame(scores, signals.__getitem__, 0.3, strategy_returns)
 
     assert accepted.expression.tolist() == ["strong"]
+
+
+def test_hall_of_fame_accepts_no_alpha_from_pure_noise():
+    for seed in range(10):
+        rng = np.random.default_rng(seed)
+        market = pd.Series(rng.normal(size=2_000))
+        signals = {f"noise_{name}": pd.Series(rng.normal(size=2_000)) for name in range(300)}
+
+        def strategy_returns(name):
+            return (signals[name] * market).fillna(0.0)
+
+        accepted = hall_of_fame({name: 1.0 for name in signals}, signals.__getitem__, 0.3, strategy_returns)
+
+        assert accepted.empty, seed
 
 
 def test_residual_is_exactly_zero_only_for_signals_the_pool_spans():

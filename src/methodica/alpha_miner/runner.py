@@ -48,8 +48,7 @@ def run_alpha_miner(*, instrument_id, seeds=(), fitness="abs(residual_tstat)", h
         signal = fit_signal(expression)
         with np.errstate(all="ignore"):
             information = orthogonalize(signal, pool) if not pool.empty else signal.dropna()
-        returns = (information * fwd_ret.reindex(information.index)).reindex(periods).fillna(0.0)
-        return returns * (np.sign(returns.mean()) or 1.0)
+        return (information * fwd_ret.reindex(information.index)).reindex(periods).fillna(0.0)
 
     objective = compile_fitness(fitness, fit_signal, fwd_ret, horizon, pool)
     pset = build_primitive_set(horizon)
