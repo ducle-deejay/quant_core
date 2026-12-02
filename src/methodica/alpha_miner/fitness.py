@@ -2,7 +2,8 @@ import ast
 
 import numpy as np
 
-from methodica.core.dsl.grammar import check_syntax, tree_depth
+from methodica.core.dsl.grammar import check_syntax
+from methodica.core.dsl.rewriter import depth
 from methodica.core.metrics import directional_accuracy, ic, ic_ir, ic_tstat, rank_ic, residual_tstat, turnover
 
 
@@ -35,7 +36,7 @@ def _turnover(alpha, signal, fwd_ret, horizon, pool):
 
 
 def _depth(alpha, signal, fwd_ret, horizon, pool):
-    return tree_depth(ast.parse(alpha, mode="eval"))
+    return depth(alpha)
 
 
 METRICS = {

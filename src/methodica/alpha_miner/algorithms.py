@@ -1,4 +1,3 @@
-import ast
 import random
 import warnings
 
@@ -7,29 +6,28 @@ import pandas as pd
 
 from methodica.alpha_miner.adapter import to_expression, to_tree
 from methodica.alpha_miner.genetic_operators import crossover, mutate, random_tree
-from methodica.core.dsl.rewriter import canonical_form
+from methodica.core.dsl.rewriter import dedup_key, simplify
 from methodica.core.dsl.validator import validate
 from methodica.core.metrics import deflated_sharpe, luck_sharpe, period_sharpe
 
 
-def _valid_canonical_tree(expression, pset):
+def _simplified_tree(expression, pset):
     try:
         validate(expression)
     except (ValueError, TypeError):
         return None
-    canonical_expression = ast.unparse(canonical_form(ast.parse(expression, mode="eval")))
-    return to_tree(canonical_expression, pset)
+    return to_tree(simplify(expression), pset)
 
 
 def _fill(trees, size, new_expression, pset):
-    by_expression = {to_expression(tree): tree for tree in trees}
+    population = {dedup_key(to_expression(tree)): tree for tree in trees}
     for _ in range(size * 10):
-        if len(by_expression) >= size:
+        if len(population) >= size:
             break
-        tree = _valid_canonical_tree(new_expression(), pset)
+        tree = _simplified_tree(new_expression(), pset)
         if tree is not None:
-            by_expression.setdefault(to_expression(tree), tree)
-    return list(by_expression.values())
+            population.setdefault(dedup_key(to_expression(tree)), tree)
+    return list(population.values())
 
 
 def _rank(trees, scores):
@@ -37,7 +35,7 @@ def _rank(trees, scores):
 
 
 def initialize_population(seeds, size, pset, max_depth):
-    seed_trees = [tree for tree in (_valid_canonical_tree(expression, pset) for expression in seeds) if tree is not None]
+    seed_trees = [tree for tree in (_simplified_tree(expression, pset) for expression in seeds) if tree is not None]
     return _fill(seed_trees, size, lambda: to_expression(random_tree(pset, pset.ret, max_depth)), pset)
 
 

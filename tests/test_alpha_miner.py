@@ -8,8 +8,7 @@ from methodica.alpha_miner.algorithms import evolve, hall_of_fame
 from methodica.alpha_miner.search_space import build_primitive_set
 from methodica.core.dsl import compute
 from methodica.core.dsl.validator import validate
-from methodica.core.dsl.grammar import tree_depth
-from methodica.core.dsl.rewriter import canonical_form, negate
+from methodica.core.dsl.rewriter import dedup_key, negate
 from methodica.core.labeler import forward_return
 from methodica.core.signal_processor import compute_signal
 
@@ -108,10 +107,6 @@ def test_hall_of_fame_keeps_one_alpha_per_group_and_rejects_rare_signals():
     assert accepted.expression.tolist() == ["strong"]
 
 
-def _canonical(expression):
-    return ast.unparse(canonical_form(ast.parse(expression, mode="eval")))
-
-
 @pytest.mark.parametrize(
     ("expression", "equivalent"),
     [
@@ -130,10 +125,12 @@ def _canonical(expression):
         ("-close - volume", "close + volume"),
         ("0.5 - -(close / volume)", "close / volume + 0.5"),
         ("(ewma(open, 100) - low) / ts_std(close, 20)", "(low - ewma(open, 100)) / ts_std(close, 20)"),
+        ("2 * close + 1", "close"),
+        ("ts_mean(ts_delta(close, 5), 10)", "ts_delta(ts_mean(close, 10), 5)"),
     ],
 )
-def test_canonical_form_merges_algebraically_equal_expressions(expression, equivalent):
-    assert _canonical(expression) == _canonical(equivalent)
+def test_dedup_key_merges_algebraically_equal_expressions(expression, equivalent):
+    assert dedup_key(expression) == dedup_key(equivalent)
 
 
 @pytest.mark.parametrize(
@@ -144,8 +141,8 @@ def test_canonical_form_merges_algebraically_equal_expressions(expression, equiv
         ("ewma(close, 5) + volume", "ewma(close + volume, 5)"),
     ],
 )
-def test_canonical_form_keeps_different_expressions_apart(expression, different):
-    assert _canonical(expression) != _canonical(different)
+def test_dedup_key_keeps_different_expressions_apart(expression, different):
+    assert dedup_key(expression) != dedup_key(different)
 
 
 @pytest.mark.parametrize(
@@ -165,7 +162,3 @@ def test_canonical_form_keeps_different_expressions_apart(expression, different)
 def test_negate_pushes_the_sign_inside(expression, negated):
     assert ast.unparse(negate(ast.parse(expression, mode="eval"))) == negated
 
-
-def test_canonical_form_does_not_deepen_the_tree():
-    tree = ast.parse("(-close) * ts_mean(ts_std(volume, 5), 20) * (high * (low * open))", mode="eval")
-    assert tree_depth(canonical_form(tree)) <= tree_depth(tree)

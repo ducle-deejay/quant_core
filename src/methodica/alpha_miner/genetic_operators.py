@@ -1,11 +1,10 @@
-import ast
 import copy
 import random
 
 from deap import gp
 
 from methodica.alpha_miner.adapter import to_expression
-from methodica.core.dsl.grammar import tree_depth
+from methodica.core.dsl.rewriter import depth
 
 
 def random_tree(pset, type_, max_depth):
@@ -27,12 +26,12 @@ def random_tree(pset, type_, max_depth):
     return gp.PrimitiveTree(nodes)
 
 
-def _depth(tree):
-    return tree_depth(ast.parse(to_expression(tree), mode="eval"))
-
-
 def _limit_depth(child, parent, max_depth):
-    return child if _depth(child) <= max(max_depth, _depth(parent)) else copy.deepcopy(parent)
+    try:
+        acceptable = depth(to_expression(child)) <= max(max_depth, depth(to_expression(parent)))
+    except ValueError:
+        acceptable = False
+    return child if acceptable else copy.deepcopy(parent)
 
 
 def crossover(receiver, donor, max_depth):
