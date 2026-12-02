@@ -1,3 +1,16 @@
+import numpy as np
+import pandas as pd
+
+DIVISION_EPSILON = 1e-9
+
+
+def divide(numerator, denominator):
+    near_zero = np.abs(denominator) < DIVISION_EPSILON
+    if isinstance(denominator, pd.Series):
+        return numerator / denominator.mask(near_zero, DIVISION_EPSILON)
+    return numerator / np.where(near_zero, DIVISION_EPSILON, denominator)
+
+
 def ts_delta(x, d):
     return x.diff(d)
 
@@ -19,7 +32,8 @@ def ts_max(x, w):
 
 
 def ts_corr(x, y, w):
-    return x.rolling(w).corr(y)
+    correlation = x.rolling(w).corr(y)
+    return correlation.mask(correlation.isna() & x.rolling(w).cov(y).notna(), 0.0)
 
 
 def ewma(x, span):

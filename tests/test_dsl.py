@@ -116,6 +116,20 @@ def test_declared_algebraic_properties_hold_for_operators():
         assert close_to(OPERATORS[name](-x, 10), -OPERATORS[mirror](x, 10)), name
 
 
+def test_division_and_correlation_stay_defined_where_the_denominator_is_zero():
+    flat = pd.Series([5.0] * 30 + list(range(30)))
+    data = pd.DataFrame({"close": flat, "volume": flat.diff().fillna(0.0)})
+
+    ratio = compute("close / volume", data)
+    correlation = compute("ts_corr(close, volume, 10)", data)
+
+    assert np.isfinite(ratio).all()
+    assert correlation.iloc[:9].isna().all()
+    assert correlation.iloc[9:].notna().all()
+    assert (correlation.iloc[9:29] == 0).all()
+    assert np.allclose(compute("ts_corr(close, close, 10)", data).iloc[39:], 1.0)
+
+
 EQUIVALENT_WRITINGS = [
     ("open + (close + ts_min(close, 40))", "close + open + ts_min(close, 40)"),
     ("ts_mean(open - close * open, 40)", "ts_mean(open, 40) - ts_mean(close * open, 40)"),
