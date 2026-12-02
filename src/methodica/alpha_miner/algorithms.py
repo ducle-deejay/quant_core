@@ -19,14 +19,21 @@ def _simplified_tree(expression, pset):
     return to_tree(simplify(expression), pset)
 
 
-def _fill(trees, size, new_expression, pset):
-    population = {dedup_key(to_expression(tree)): tree for tree in trees}
+def _fill(trees, size, new_expression, pset, seen):
+    """Population of distinct alphas; an alpha seen earlier in the run reuses its first tree, so it is scored once."""
+    population = {}
+    for tree in trees:
+        key = dedup_key(to_expression(tree))
+        population[key] = seen.setdefault(key, tree)
     for _ in range(size * 10):
         if len(population) >= size:
             break
         tree = _simplified_tree(new_expression(), pset)
-        if tree is not None:
-            population.setdefault(dedup_key(to_expression(tree)), tree)
+        if tree is None:
+            continue
+        key = dedup_key(to_expression(tree))
+        if key not in population:
+            population[key] = seen.setdefault(key, tree)
     return list(population.values())
 
 
@@ -34,9 +41,9 @@ def _rank(trees, scores):
     return sorted(trees, key=lambda tree: scores[to_expression(tree)], reverse=True)
 
 
-def initialize_population(seeds, size, pset, max_depth):
+def initialize_population(seeds, size, pset, max_depth, seen):
     seed_trees = [tree for tree in (_simplified_tree(expression, pset) for expression in seeds) if tree is not None]
-    return _fill(seed_trees, size, lambda: to_expression(random_tree(pset, pset.ret, max_depth)), pset)
+    return _fill(seed_trees, size, lambda: to_expression(random_tree(pset, pset.ret, max_depth)), pset, seen)
 
 
 def evaluate(trees, scores, fitness):
@@ -68,7 +75,7 @@ def shared_scores(trees, scores, niche_signal, niche_radius):
     return {expression: scores[expression] / niche_count for expression, niche_count in zip(expressions, niche_counts)}
 
 
-def next_generation(trees, scores, size, pset, max_depth, tournament_size, elite_size, selection_scores):
+def next_generation(trees, scores, size, pset, max_depth, tournament_size, elite_size, selection_scores, seen):
     def breed():
         if random.random() < 0.5:
             parent_a = select_tournament(trees, selection_scores, tournament_size)
@@ -76,7 +83,7 @@ def next_generation(trees, scores, size, pset, max_depth, tournament_size, elite
             return to_expression(crossover(parent_a, parent_b, max_depth))
         return to_expression(mutate(select_tournament(trees, selection_scores, tournament_size), pset, max_depth))
 
-    return _fill(_rank(trees, scores)[:elite_size], size, breed, pset)
+    return _fill(_rank(trees, scores)[:elite_size], size, breed, pset, seen)
 
 
 def group_representatives(expressions, niche_signal, niche_radius):
@@ -101,12 +108,13 @@ def hall_of_fame(scores, niche_signal, niche_radius, strategy_returns, confidenc
 def evolve(fitness, pset, seeds=(), population_size=100, max_depth=3, seed=0, tournament_size=3, elite_size=2, generations=20, niche_signal=None, niche_radius=0.3):
     random.seed(seed)
     scores = {}
+    seen = {}
 
-    trees = initialize_population(seeds, population_size, pset, max_depth)
+    trees = initialize_population(seeds, population_size, pset, max_depth, seen)
     evaluate(trees, scores, fitness)
     for _ in range(generations):
         selection_scores = shared_scores(trees, scores, niche_signal, niche_radius) if niche_signal else scores
-        trees = next_generation(trees, scores, population_size, pset, max_depth, tournament_size, elite_size, selection_scores)
+        trees = next_generation(trees, scores, population_size, pset, max_depth, tournament_size, elite_size, selection_scores, seen)
         evaluate(trees, scores, fitness)
 
     return scores

@@ -63,6 +63,13 @@ def test_evolve_with_constant_seeds_yields_valid_dsl(bars, pset):
         compute(expression, bars)
 
 
+def test_evolve_scores_each_alpha_once(bars, pset):
+    scores = evolve(abs_ic(bars), pset, population_size=20, generations=10, seed=1)
+
+    keys = [dedup_key(expression) for expression in scores]
+    assert len(keys) == len(set(keys))
+
+
 def test_evolve_scores_only_valid_alphas(bars, pset):
     scored = []
 
