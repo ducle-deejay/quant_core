@@ -10,8 +10,8 @@ from methodica.common.dataset import load_bars, session_bars
 from methodica.core.dsl.rewriter import negate
 from methodica.core.dsl.validator import validate
 from methodica.core.labeler import fit_target
-from methodica.core.metrics import ic, orthogonalize
-from methodica.core.signal_processor import compute_signal, standardize
+from methodica.core.metrics import ic
+from methodica.core.signal_processor import compute_signal, orthogonalize, standardize
 
 
 def orient(alpha, fit_signal, fwd_ret):

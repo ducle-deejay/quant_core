@@ -3,6 +3,8 @@ import numpy as np
 from methodica.core.dsl import compute
 from methodica.core.dsl.rewriter import simplify
 
+RESIDUAL_TOLERANCE = 1e-8
+
 
 def compute_signal(expression, minute_bars):
     with np.errstate(all="ignore"):
@@ -16,3 +18,13 @@ def standardize(signal, in_fit, clip=3, winsor_quantile=0.01):
     if not std > 0:
         return signal * np.nan
     return ((winsorized - mean) / std).clip(-clip, clip)
+
+
+def orthogonalize(signal, pool):
+    rows = signal.notna() & pool.notna().all(axis=1)
+    X = np.column_stack([np.ones(rows.sum()), pool[rows]])
+    beta = np.linalg.lstsq(X, signal[rows], rcond=None)[0]
+    residual = signal[rows] - X @ beta
+    if not residual.std() / signal[rows].std() > RESIDUAL_TOLERANCE:
+        return residual * 0.0
+    return residual

@@ -10,7 +10,8 @@ from methodica.core.dsl import compute
 from methodica.core.dsl.validator import validate
 from methodica.core.dsl.rewriter import dedup_key, negate
 from methodica.core.labeler import forward_return
-from methodica.core.signal_processor import compute_signal
+from methodica.core.metrics import residual_tstat
+from methodica.core.signal_processor import compute_signal, orthogonalize
 
 
 @pytest.fixture
@@ -105,6 +106,20 @@ def test_hall_of_fame_keeps_one_alpha_per_group_and_rejects_rare_signals():
     accepted = hall_of_fame(scores, signals.__getitem__, 0.3, strategy_returns)
 
     assert accepted.expression.tolist() == ["strong"]
+
+
+def test_residual_is_exactly_zero_only_for_signals_the_pool_spans():
+    rng = np.random.default_rng(0)
+    periods = 5_000
+    pool = pd.DataFrame({"a": rng.normal(size=periods), "b": rng.normal(size=periods)})
+    fwd_ret = pool.a * 0.01 + pd.Series(rng.normal(size=periods))
+
+    for signal in (pool.a, 2 * pool.a - pool.b + 0.5):
+        assert (orthogonalize(signal, pool) == 0.0).all()
+        assert residual_tstat(signal, fwd_ret, 1, pool) == 0.0
+
+    novel = pool.a + 1e-5 * pd.Series(rng.normal(size=periods))
+    assert orthogonalize(novel, pool).std() > 0
 
 
 @pytest.mark.parametrize(

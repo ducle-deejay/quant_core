@@ -8,6 +8,8 @@ from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics
 from nautilus_bridge.analyzer.statistics import NANOS_PER_YEAR, TRADING_DAYS_PER_YEAR
 
+from methodica.core.signal_processor import orthogonalize
+
 
 def ic(signal, fwd_ret):
     return signal.corr(fwd_ret)
@@ -48,17 +50,12 @@ def turnover(position):
     return traded / 2 / avg_abs_position / years / TRADING_DAYS_PER_YEAR
 
 
-def orthogonalize(signal, pool):
-    rows = signal.notna() & pool.notna().all(axis=1)
-    X = np.column_stack([np.ones(rows.sum()), pool[rows]])
-    beta = np.linalg.lstsq(X, signal[rows], rcond=None)[0]
-    return signal[rows] - X @ beta
-
-
 def residual_tstat(signal, fwd_ret, horizon, pool):
     if pool is None or pool.empty:
         return ic_tstat(signal, fwd_ret, horizon)
     residual = orthogonalize(signal, pool)
+    if not residual.std() > 0:
+        return 0.0
     return ic_tstat(residual, fwd_ret, horizon) * residual.std() / signal[residual.index].std()
 
 
@@ -104,7 +101,7 @@ def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract
         residual = orthogonalize(signal, pool)
         corr = pool_corr(signal, pool).abs()
         metrics |= {
-            "Residual IC": ic(residual, fwd_ret),
+            "Residual IC": ic(residual, fwd_ret) if residual.std() > 0 else 0.0,
             "Residual t-stat": residual_tstat(signal, fwd_ret, horizon, pool),
             "Max corr": corr.max(),
             "Closest alpha": corr.idxmax(),
