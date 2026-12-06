@@ -271,7 +271,7 @@ def schedule() -> None:
 
 
 def _missing_alert(day: date, counts: tuple[int, int, int] | None, error: Exception | None, log_path: Path):
-    fix = f"`.venv/bin/python3 apps/data/pipeline.py ingest --date {day}`"
+    fix = f"`.venv/bin/python3 apps/data/vietnam_pipeline.py ingest --date {day}`"
     return alert_data_missing(day, counts, error, len(RUN_TIMES), fix, str(log_path))
 
 

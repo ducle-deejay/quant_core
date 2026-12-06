@@ -31,10 +31,10 @@ git pull
 uv sync
 ```
 
-If the change touches `schedule()` in `apps/data/pipeline.py`, also run:
+If the change touches `schedule()` in `apps/data/vietnam_pipeline.py`, also run:
 
 ```bash
-.venv/bin/python apps/data/pipeline.py schedule
+.venv/bin/python apps/data/vietnam_pipeline.py schedule
 ```
 
 ## 5. Delete the merged branch
