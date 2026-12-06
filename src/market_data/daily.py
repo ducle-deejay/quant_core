@@ -599,7 +599,7 @@ def _format_exception(error: Exception) -> str:
     return f"{type(error).__name__}: {error}"
 
 
-def _run_fields(started: datetime, finished: datetime) -> tuple[tuple[str, str, bool], ...]:
+def run_fields(started: datetime, finished: datetime) -> tuple[tuple[str, str, bool], ...]:
     """Local start and end times of a run, and its length."""
     minutes, seconds = divmod(round((finished - started).total_seconds()), 60)
     return (
@@ -661,13 +661,13 @@ def run_and_alert(
     except Exception as error:
         send_alert(
             notifier,
-            alert_failed(f"Data {day}", error, attempt, log_path, _run_fields(started, datetime.now(started.tzinfo)), day),
+            alert_failed(f"Data {day}", error, attempt, log_path, run_fields(started, datetime.now(started.tzinfo)), day),
             raise_on_error=raise_on_error,
         )
         raise
     send_alert(
         notifier,
-        alert_ingested(day, report, _run_fields(started, datetime.now(started.tzinfo)), attempt, log_path),
+        alert_ingested(day, report, run_fields(started, datetime.now(started.tzinfo)), attempt, log_path),
         raise_on_error=raise_on_error,
     )
     return report
