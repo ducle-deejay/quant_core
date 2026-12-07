@@ -1,6 +1,7 @@
 import logging
 import sys
 from contextlib import contextmanager
+from logging.handlers import QueueHandler, QueueListener
 from pathlib import Path
 
 LOGGER_NAME = "methodica"
@@ -33,3 +34,24 @@ def log_to(level, path=None):
             logger.removeHandler(handler)
             handler.close()
         logger.level, logger.propagate = previous
+
+
+@contextmanager
+def receive_logs(context):
+    logger = logging.getLogger(LOGGER_NAME)
+    queue = context.Queue()
+    listener = QueueListener(queue, *logger.handlers)
+    listener.start()
+    try:
+        yield queue, logger.level
+    finally:
+        listener.stop()
+
+
+def send_logs(queue, level):
+    logger = logging.getLogger(LOGGER_NAME)
+    handler = QueueHandler(queue)
+    logger.handlers = [handler]
+    logger.setLevel(level)
+    logger.propagate = False
+    return handler

@@ -1,5 +1,7 @@
 import ast
 import os
+import pickle
+import random
 import subprocess
 import sys
 
@@ -8,13 +10,15 @@ import pandas as pd
 import pytest
 
 from methodica.alpha_miner.adapter import to_tree
-from methodica.alpha_miner.algorithms import evaluate, evolve, hall_of_fame
+from methodica.alpha_miner.algorithms import evaluate, evolve
+from methodica.alpha_miner.pool import bonferroni_threshold, update_pool
+from methodica.alpha_miner.screener import screen_alphas
 from methodica.alpha_miner.search_space import build_primitive_set
 from methodica.core.dsl import compute
 from methodica.core.dsl.validator import validate
 from methodica.core.dsl.rewriter import dedup_key, negate
 from methodica.core.labeler import forward_return
-from methodica.core.metrics import residual_tstat
+from methodica.core.metrics import ic_tstat, residual_tstat
 from methodica.core.signal_processor import compute_signal, orthogonalize
 
 
@@ -49,8 +53,8 @@ def pset():
 
 
 def test_evolve_is_reproducible_with_same_seed(bars, pset):
-    first = evolve(abs_ic(bars), pset, population_size=20, seed=7)
-    second = evolve(abs_ic(bars), pset, population_size=20, seed=7)
+    first = evolve(abs_ic(bars), pset, population_size=20, random_seed=7)
+    second = evolve(abs_ic(bars), pset, population_size=20, random_seed=7)
 
     assert first == second
 
@@ -61,9 +65,9 @@ def test_evolve_with_constant_seeds_yields_valid_dsl(bars, pset):
         "(close - ts_min(low, 40)) / (ts_max(high, 40) - ts_min(low, 40)) - 0.5",
         "-ewma((2 * close - high - low) / (high - low + 0.1), 5)",
     ]
-    scores = evolve(abs_ic(bars), pset, seeds=seeds, population_size=20, seed=0)
+    fitness_by_alpha = evolve(abs_ic(bars), pset, seeds=seeds, population_size=20, random_seed=0)
 
-    for expression in scores:
+    for expression in fitness_by_alpha:
         compute(expression, bars)
 
 
@@ -96,20 +100,31 @@ def test_evolve_is_reproducible_across_processes():
     assert len(outputs) == 1
 
 
-def test_evolve_scores_each_alpha_once(bars, pset):
-    scores = evolve(abs_ic(bars), pset, population_size=20, generations=10, seed=1)
+def test_pickled_primitive_set_draws_windows_from_the_seeded_generator(pset):
+    window = pickle.loads(pickle.dumps(pset)).mapping["window"]
 
-    keys = [dedup_key(expression) for expression in scores]
+    random.seed(0)
+    first = [window().value for _ in range(20)]
+    random.seed(0)
+    second = [window().value for _ in range(20)]
+
+    assert first == second
+
+
+def test_evolve_scores_each_alpha_once(bars, pset):
+    fitness_by_alpha = evolve(abs_ic(bars), pset, population_size=20, generations=10, random_seed=1)
+
+    keys = [dedup_key(expression) for expression in fitness_by_alpha]
     assert len(keys) == len(set(keys))
 
 
 def test_evaluate_scores_undefined_fitness_as_zero_and_counts_it(pset):
     trees = [to_tree(expression, pset) for expression in ("close", "volume")]
-    scores = {}
+    fitness_by_alpha = {}
 
-    new_alphas, fitness_undefined = evaluate(trees, scores, lambda alpha: float("nan") if alpha == "volume" else 1.0)
+    new_alphas, fitness_undefined = evaluate(trees, fitness_by_alpha, lambda alpha: float("nan") if alpha == "volume" else 1.0)
 
-    assert scores == {"close": 1.0, "volume": 0.0}
+    assert fitness_by_alpha == {"close": 1.0, "volume": 0.0}
     assert (new_alphas, fitness_undefined) == (2, 1)
 
 
@@ -120,7 +135,7 @@ def test_evolve_scores_only_valid_alphas(bars, pset):
         scored.append(alpha)
         return abs_ic(bars)(alpha)
 
-    evolve(fitness, pset, population_size=20, generations=3, seed=1)
+    evolve(fitness, pset, population_size=20, generations=3, random_seed=1)
 
     assert scored
     for alpha in scored:
@@ -130,45 +145,42 @@ def test_evolve_scores_only_valid_alphas(bars, pset):
 def test_evolve_keeps_the_best_alpha_seen_even_if_it_leaves_the_population(pset):
     best = "ts_delta(close, 5) / ts_std(close, 20)"
 
-    scores = evolve(lambda alpha: float(alpha == best), pset, seeds=[best], population_size=20, generations=5, elite_size=0, seed=0)
+    fitness_by_alpha = evolve(lambda alpha: float(alpha == best), pset, seeds=[best], population_size=20, generations=5, elite_size=0, random_seed=0)
 
-    assert max(scores, key=scores.get) == best
+    assert max(fitness_by_alpha, key=fitness_by_alpha.get) == best
 
 
-def test_hall_of_fame_keeps_one_alpha_per_group_and_rejects_rare_signals():
+def test_update_pool_adds_a_new_cluster_and_replaces_a_weaker_member():
     rng = np.random.default_rng(0)
     periods = 5_000
-    market = pd.Series(rng.normal(size=periods))
-    strong = market + rng.normal(size=periods)
-    signals = {
-        "strong": strong,
-        "strong_copy": strong * 1.01,
-        "rare": pd.Series(np.where(np.arange(periods) < 50, rng.normal(size=periods), np.nan)),
-    }
-    for name in range(30):
-        signals[f"noise_{name}"] = pd.Series(rng.normal(size=periods))
+    a, b, c = (pd.Series(rng.normal(size=periods)) for _ in range(3))
+    fwd_ret = 0.1 * a + 0.1 * b + pd.Series(rng.normal(size=periods))
+    pool = pd.DataFrame({"a_noisy": a + 0.8 * pd.Series(rng.normal(size=periods))})
 
-    def residual_returns(name):
-        return (signals[name] * market * 0.01).fillna(0.0)
+    pool = update_pool(pool, {"a": a, "b": b, "c": c}, fwd_ret, 1, bonferroni_threshold(1_000), 0.7)
 
-    scores = {"strong": 3.0, "strong_copy": 2.9, "rare": 2.8, **{f"noise_{name}": 1.0 for name in range(30)}}
-    accepted = hall_of_fame(scores, signals.__getitem__, 0.7, residual_returns)
-
-    assert accepted.expression.tolist() == ["strong"]
+    assert list(pool.columns) == ["a", "b"]
 
 
-def test_hall_of_fame_accepts_no_alpha_from_pure_noise():
-    for seed in range(10):
-        rng = np.random.default_rng(seed)
-        market = pd.Series(rng.normal(size=2_000))
-        signals = {f"noise_{name}": pd.Series(rng.normal(size=2_000)) for name in range(300)}
+def test_screen_alphas_keeps_the_strongest_alpha_of_each_cluster():
+    rng = np.random.default_rng(0)
+    strong = pd.Series(rng.normal(size=1_000))
+    signals = {"strong": strong, "strong_copy": strong + 0.1 * pd.Series(rng.normal(size=1_000)), "other": pd.Series(rng.normal(size=1_000))}
+    test_statistics = {"strong": 6.0, "strong_copy": -5.5, "other": -5.0, "weak": 2.0}
 
-        def residual_returns(name):
-            return (signals[name] * market).fillna(0.0)
+    accepted = screen_alphas(test_statistics, signals, 0.7, 4.0)
 
-        accepted = hall_of_fame({name: 1.0 for name in signals}, signals.__getitem__, 0.7, residual_returns)
+    assert accepted.alpha.tolist() == ["strong", "other"]
+    assert accepted.cluster_size.tolist() == [2, 1]
 
-        assert accepted.empty, seed
+
+def test_screen_alphas_accepts_no_alpha_from_pure_noise():
+    rng = np.random.default_rng(0)
+    fwd_ret = pd.Series(rng.normal(size=2_000))
+    signals = {f"noise_{name}": pd.Series(rng.normal(size=2_000)) for name in range(300)}
+    test_statistics = {name: ic_tstat(signal, fwd_ret, 1) for name, signal in signals.items()}
+
+    assert screen_alphas(test_statistics, signals, 0.7, bonferroni_threshold(len(signals))).empty
 
 
 def test_residual_is_exactly_zero_only_for_signals_the_pool_spans():

@@ -25,6 +25,10 @@ def window_lengths(horizon):
     return tuple(lengths)
 
 
+def _random_window(lengths):
+    return random.choice(lengths)
+
+
 def build_primitive_set(horizon):
     input_types = [DEAP_TYPES[SERIES] for _ in FEATURES]
     output_type = DEAP_TYPES[RESULT_TYPE]
@@ -38,7 +42,7 @@ def build_primitive_set(horizon):
         deap_result_type = DEAP_TYPES[result_type]
         pset.addPrimitive(placeholder_implementation, deap_argument_types, deap_result_type, name=deap_name(operator_name))
 
-    random_window = partial(random.choice, window_lengths(horizon))
+    random_window = partial(_random_window, window_lengths(horizon))
     pset.addEphemeralConstant("window", random_window, Window)
 
     return pset

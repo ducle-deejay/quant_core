@@ -61,6 +61,15 @@ def residual_tstat(signal, fwd_ret, horizon, pool):
     return ic_tstat(residual, fwd_ret, horizon) * residual.std() / signal[residual.index].std()
 
 
+def residual_ic_tstat(signal, fwd_ret, horizon, pool):
+    if pool is None or pool.empty:
+        return ic_tstat(signal, fwd_ret, horizon)
+    residual = orthogonalize(signal, pool)
+    if not residual.std() > 0:
+        return 0.0
+    return ic_tstat(residual, fwd_ret, horizon)
+
+
 def sharpe_per_period(returns):
     std = returns.std()
     return returns.mean() / std if std > 0 else 0.0

@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from deap import gp
 
-from methodica.alpha_miner.adapter import to_expression
+from methodica.alpha_miner.adapter import to_alpha
 from methodica.core.dsl.rewriter import depth
 
 
@@ -29,7 +29,7 @@ def random_tree(pset, type_, max_depth):
 
 def _limit_depth(child, parent, max_depth):
     try:
-        acceptable = depth(to_expression(child)) <= max(max_depth, depth(to_expression(parent)))
+        acceptable = depth(to_alpha(child)) <= max(max_depth, depth(to_alpha(parent)))
     except ValueError:
         acceptable = False
     return child if acceptable else copy.deepcopy(parent)

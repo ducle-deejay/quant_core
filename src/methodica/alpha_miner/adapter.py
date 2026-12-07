@@ -88,7 +88,7 @@ def _to_syntax(node, args):
     return ast.Call(func=ast.Name(id=operator_name), args=args, keywords=[])
 
 
-def to_expression(tree):
+def to_alpha(tree):
     def build(index):
         node = tree[index]
         index += 1
