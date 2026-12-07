@@ -10,6 +10,7 @@ dependencies = [
     "deap>=1.4.4",
     "nautilus-bridge>=0.6.0",
     "pandas>=2.3.3",
+    "scipy>=1.18.1",
     "sympy>=1.14.0",
 ]
 
