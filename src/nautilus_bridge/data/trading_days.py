@@ -29,7 +29,7 @@ def warmup_start(
     catalog covers.
     """
     before = pd.Timestamp(before)
-    path = catalog_path()
+    path = catalog_path(bar_type.instrument_id.venue.value)
     catalog = ParquetDataCatalog(str(path))
 
     first_ts = catalog.query_first_timestamp("bars", str(bar_type))

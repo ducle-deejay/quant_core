@@ -45,8 +45,8 @@ def run_backtest(
     show_tearsheet: bool = False,
     single_contract_sizing: bool = False,
 ) -> tuple[list[BacktestResult], BacktestNode, BacktestRunConfig]:
-    catalog = str(catalog_path())
     instrument_id = InstrumentId.from_str(instrument_id)
+    catalog = str(catalog_path(instrument_id.venue.value))
     source_bar_type = BarType.from_str(f"{instrument_id}-1-MINUTE-LAST-EXTERNAL")
     alpha_fn = load_alpha(alpha)
 
