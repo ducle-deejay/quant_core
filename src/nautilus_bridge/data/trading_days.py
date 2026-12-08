@@ -14,14 +14,15 @@ VN_TZ = "Asia/Ho_Chi_Minh"
 LOOKBACK_TRADING_DAYS = 30
 
 
-def trading_day(ts: int) -> date:
-    return pd.Timestamp(ts, tz="UTC").tz_convert(VN_TZ).date()
+def trading_day(ts: int, timezone: str = VN_TZ) -> date:
+    return pd.Timestamp(ts, tz="UTC").tz_convert(timezone).date()
 
 
 def warmup_start(
     bar_type: BarType,
     before: datetime,
     trading_days: int,
+    timezone: str = VN_TZ,
 ) -> pd.Timestamp:
     """`ts_init` of the first bar on the earliest of the last `trading_days` days with bars before `before`.
 
@@ -41,18 +42,18 @@ def warmup_start(
     while True:
         start = max(before - span, first)
         bars = catalog.query_bars([str(bar_type)], start=start.value, end=before.value - 1)
-        days = _trading_dates(bars)
+        days = _trading_dates(bars, timezone)
 
         if len(days) >= trading_days:
             first_day = days[-trading_days]
-            first_ts_init = min(bar.ts_init for bar in bars if trading_day(bar.ts_event) == first_day)
+            first_ts_init = min(bar.ts_init for bar in bars if trading_day(bar.ts_event, timezone) == first_day)
             return pd.Timestamp(first_ts_init, tz="UTC")
 
         if start == first:
             raise ValueError(
                 f"{len(days)} trading days of {bar_type} bars before {before.date()}, "
                 f"{trading_days} needed; the earliest start with full warmup is "
-                f"{_earliest_start(catalog, bar_type, first, trading_days)}",
+                f"{_earliest_start(catalog, bar_type, first, trading_days, timezone)}",
             )
 
         span *= 2
@@ -63,13 +64,14 @@ def _earliest_start(
     bar_type: BarType,
     first: pd.Timestamp,
     trading_days: int,
+    timezone: str,
 ) -> object:
     end = first + pd.Timedelta(days=4 * trading_days)
     bars = catalog.query_bars([str(bar_type)], start=first.value, end=end.value)
-    days = _trading_dates(bars)
+    days = _trading_dates(bars, timezone)
 
     return days[trading_days] if len(days) > trading_days else "unknown"
 
 
-def _trading_dates(bars: list) -> list:
-    return sorted({trading_day(bar.ts_event) for bar in bars})
+def _trading_dates(bars: list, timezone: str) -> list:
+    return sorted({trading_day(bar.ts_event, timezone) for bar in bars})

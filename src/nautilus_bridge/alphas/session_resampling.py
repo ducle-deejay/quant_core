@@ -11,7 +11,8 @@ from nautilus_trader.model import BarAggregation
 from nautilus_trader.model import BarSpecification
 
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VN30F1M_SESSIONS
-from nautilus_bridge.instruments.derivatives.futures.vn30f1m import TradingSessions
+from nautilus_bridge.instruments.sessions import TradingSessions
+from nautilus_bridge.instruments.sessions import minute_of_day
 
 BAR_COLUMNS = ("open", "high", "low", "close", "volume")
 
@@ -57,7 +58,8 @@ def bars_per_day(timeframe: str, sessions: TradingSessions = VN30F1M_SESSIONS) -
         for start, end in sessions.continuous
         for step in range(1, (_time_ns(end) - _time_ns(start)) // MINUTE_NS + 1)
     ]
-    minute_closes.append(day_start + _time_ns(sessions.closing_auction))
+    if sessions.closing_auction is not None:
+        minute_closes.append(day_start + _time_ns(sessions.closing_auction))
     return len(np.unique(session_bar_end(np.array(minute_closes), timeframe, sessions)))
 
 
@@ -113,7 +115,7 @@ class SessionResampler:
         return closed
 
     def _bar_end_of(self, ts_init: int) -> int:
-        if self._day_bounds is None or not self._day_bounds[0] <= ts_init < self._day_bounds[1]:
+        if self._day_bounds is None or not self._day_bounds[0] < ts_init <= self._day_bounds[1]:
             self._load_day(ts_init)
         bar_end = self._day_bar_ends.get(ts_init)
         if bar_end is None:
@@ -157,7 +159,7 @@ def _session_bar_end(
 
 
 def _local_day_start(ts_init: np.ndarray, sessions: TradingSessions) -> np.ndarray:
-    local = pd.DatetimeIndex(pd.to_datetime(ts_init, unit="ns", utc=True)).tz_convert(sessions.timezone)
+    local = pd.DatetimeIndex(pd.to_datetime(ts_init - 1, unit="ns", utc=True)).tz_convert(sessions.timezone)
     return local.normalize().tz_convert("UTC").as_unit("ns").asi8
 
 
@@ -190,10 +192,11 @@ def _session_bar_end_or_missing(
         inside = (since_midnight > start_ns) & (since_midnight <= end_ns)
         steps = -((start_ns - since_midnight[inside]) // step)
         bar_end[inside] = day_start[inside] + np.minimum(start_ns + steps * step, end_ns)
-    auction = since_midnight == _time_ns(sessions.closing_auction)
-    bar_end[auction] = ts_init[auction]
+    if sessions.closing_auction is not None:
+        auction = since_midnight == _time_ns(sessions.closing_auction)
+        bar_end[auction] = ts_init[auction]
     return bar_end
 
 
 def _time_ns(value: time) -> int:
-    return (value.hour * 60 + value.minute) * MINUTE_NS
+    return minute_of_day(value) * MINUTE_NS

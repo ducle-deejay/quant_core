@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import date
 from datetime import time
 from datetime import timedelta
@@ -22,6 +21,7 @@ from nautilus_trader.model import Symbol
 from nautilus_trader.model import Venue
 
 from nautilus_bridge.instruments.currencies import VND
+from nautilus_bridge.instruments.sessions import TradingSessions
 
 
 VENUE = Venue("HNX")
@@ -45,32 +45,6 @@ CONTRACT_CODE_SUFFIX = "000"
 CONTRACT_YEAR_CODES = "0123456789ABCDEFGHJKLMNPQRSTVW"
 CONTRACT_YEAR_CODE_BASE = 2010
 CONTRACT_MONTH_CODES = "123456789ABC"
-
-
-@dataclass(frozen=True)
-class TradingSessions:
-    timezone: str
-    continuous: tuple[tuple[time, time], ...]
-    closing_auction: time
-
-    def session_minute_mask(self, timestamps: pd.Series) -> pd.Series:
-        minutes = self._local_minutes(timestamps)
-        mask = minutes.eq(_minute_of_day(self.closing_auction))
-        for start, end in self.continuous:
-            mask |= minutes.ge(_minute_of_day(start)) & minutes.lt(_minute_of_day(end))
-        return mask
-
-    def is_closing_auction(self, timestamp: pd.Timestamp) -> bool:
-        local = timestamp.tz_convert(self.timezone)
-        return local.hour * 60 + local.minute == _minute_of_day(self.closing_auction)
-
-    def _local_minutes(self, timestamps: pd.Series) -> pd.Series:
-        local = timestamps.dt.tz_convert(self.timezone)
-        return local.dt.hour * 60 + local.dt.minute
-
-
-def _minute_of_day(value: time) -> int:
-    return value.hour * 60 + value.minute
 
 
 VN30F1M_SESSIONS = TradingSessions(
