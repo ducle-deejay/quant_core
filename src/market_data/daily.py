@@ -49,7 +49,7 @@ from market_data.sources.dnse.pipeline import run_daily as run_dnse_daily
 from market_data.sources.dnse.transform import BAR_TYPE
 from market_data.sources.hnx.extract import ExchangeDay
 from market_data.sources import bar_download
-from market_data.sources.hsc import extract as hsc
+from market_data.sources.ssi import extract as ssi
 from market_data.sources.vietcap import extract as vietcap
 from market_data.sources.vps import extract as vps
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_SYMBOL
@@ -60,7 +60,7 @@ DnseRunner = Callable[[date, list[pd.DataFrame]], dict[str, object]]
 BrokerRunner = Callable[[date], dict[str, pd.DataFrame | Exception]]
 logger = logging.getLogger("Pipeline")
 
-BROKERS = {"Vietcap": vietcap, "HSC": hsc, "VPS": vps}
+BROKERS = {"Vietcap": vietcap, "SSI": ssi, "VPS": vps}
 CONSOLIDATION_PERIOD_NS = 100 * 365 * 86_400_000_000_000  # longer than any catalog's history
 # Blank inline field (zero-width space as name and value) that ends a row of inline fields early
 EMPTY_INLINE_FIELD = ("\u200b", "\u200b", True)

@@ -46,7 +46,7 @@ AT_16 = datetime(2026, 8, 31, 16, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
 FULL_DNSE = {"records": {"Bar": 241}, "missing_bar_timestamps": []}
 # 2026-08-30 10:15 and 10:16 local time, in epoch seconds as DNSE reports them
 DNSE_WITH_GAPS = {"records": {"Bar": 239}, "missing_bar_timestamps": [1788059700, 1788059760]}
-BROKERS_OK = lambda d: {"Vietcap": pd.DataFrame(), "HSC": pd.DataFrame(), "VPS": pd.DataFrame()}  # noqa: E731
+BROKERS_OK = lambda d: {"Vietcap": pd.DataFrame(), "SSI": pd.DataFrame(), "VPS": pd.DataFrame()}  # noqa: E731
 
 
 class RecordingNotifier:
@@ -86,13 +86,13 @@ def test_dnse_failed_raises_even_if_brokers_ok():
 def test_a_broker_failure_is_a_warning_not_a_failure():
     report = run_daily(
         day=DAY,
-        run_brokers=lambda d: {"Vietcap": pd.DataFrame(), "HSC": RuntimeError("hsc down"), "VPS": pd.DataFrame()},
+        run_brokers=lambda d: {"Vietcap": pd.DataFrame(), "SSI": RuntimeError("ssi down"), "VPS": pd.DataFrame()},
         run_dnse=lambda d, broker_bars: dict(FULL_DNSE),
         consolidate=lambda: None,
     )
     alert = alert_ingested(DAY, report, (), run_attempt(AT_16, RUN_TIMES), "ingest.log")
-    assert "hsc down" in report["brokers"]["HSC"]
-    assert alert.summary == f"⚠️ Data {DAY} ingested — HSC down"
+    assert "ssi down" in report["brokers"]["SSI"]
+    assert alert.summary == f"⚠️ Data {DAY} ingested — SSI down"
 
 
 def test_consolidation_leaves_one_ordered_file_per_directory(tmp_path):
@@ -225,7 +225,7 @@ def test_recent_trading_days_follow_the_record_and_the_ingest_time():
 
 def test_a_cleaned_day_shows_counts_and_an_unresolved_day_shows_the_gap():
     def alert(clean):
-        report = {"dnse": {**FULL_DNSE, "clean": clean}, "brokers": {"Vietcap": 241, "HSC": 241, "VPS": 241}}
+        report = {"dnse": {**FULL_DNSE, "clean": clean}, "brokers": {"Vietcap": 241, "SSI": 241, "VPS": 241}}
         return alert_ingested(DAY, report, (), run_attempt(AT_16, RUN_TIMES), "ingest.log")
 
     cleaned = alert({"outcome": "corrected", "filled": ["09:35"], "corrected": ["09:36"]})

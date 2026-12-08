@@ -1,1 +1,0 @@
-"""HSC one-minute bars."""
