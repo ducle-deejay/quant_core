@@ -9,6 +9,7 @@ import pandas as pd
 
 from nautilus_bridge.alphas.session_resampling import TargetBarRow
 from nautilus_bridge.alphas.session_resampling import target_bars_frame
+from nautilus_bridge.data.trading_days import VN_TZ
 from nautilus_bridge.data.trading_days import trading_day
 
 AlphaFn = Callable[[pd.DataFrame], pd.Series]
@@ -31,9 +32,10 @@ class PrecomputedForecast:
 
 class RollingForecast:
 
-    def __init__(self, alpha_fn: AlphaFn, trading_days: int) -> None:
+    def __init__(self, alpha_fn: AlphaFn, trading_days: int, timezone: str = VN_TZ) -> None:
         self._alpha_fn = alpha_fn
         self._trading_days = trading_days
+        self._timezone = timezone
         self._target_bars: deque[TargetBarRow] = deque()
         self._days: deque[date] = deque()
 
@@ -48,14 +50,17 @@ class RollingForecast:
         return _forecast_or_none(self._alpha_fn(target_bars_frame(self._target_bars)).iloc[-1])
 
     def _append(self, target_bar: TargetBarRow) -> None:
-        day = trading_day(target_bar[0])
+        day = self._trading_day(target_bar)
         if not self._days or day != self._days[-1]:
             self._days.append(day)
         self._target_bars.append(target_bar)
         while len(self._days) > self._trading_days:
             oldest = self._days.popleft()
-            while trading_day(self._target_bars[0][0]) == oldest:
+            while self._trading_day(self._target_bars[0]) == oldest:
                 self._target_bars.popleft()
+
+    def _trading_day(self, target_bar: TargetBarRow) -> date:
+        return trading_day(target_bar[0] - 1, self._timezone)
 
 
 ForecastRuntime = PrecomputedForecast | RollingForecast
