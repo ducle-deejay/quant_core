@@ -56,13 +56,13 @@ def summary_gaps(summary: dict[str, float], expected: dict[str, float | None]) -
 
 
 def clean_day(dnse: pd.DataFrame, broker_bars: list[pd.DataFrame]) -> CleanResult:
-    """Keep, gap-fill or correct DNSE bars so the day matches the brokers' majority daily summary."""
+    """Keep DNSE bars whose daily summary matches a broker's; otherwise gap-fill or correct them to the brokers' majority daily summary."""
     available = [bars for bars in broker_bars if not bars.empty]
     broker_summary = {name: _majority([day_summary(bars)[name] for bars in available]) for name in FIELDS}
+    if len(dnse) == FULL_DAY_BARS and any(not summary_gaps(day_summary(dnse), day_summary(bars)) for bars in available):
+        return CleanResult(dnse, "kept", broker_summary=broker_summary)
     if broker_summary["volume"] is None:
         return CleanResult(dnse, "unresolved", reason="no broker majority on daily volume", broker_summary=broker_summary)
-    if len(dnse) == FULL_DAY_BARS and not summary_gaps(day_summary(dnse), broker_summary):
-        return CleanResult(dnse, "kept", broker_summary=broker_summary)
 
     minute_majority = _minute_majority(available)
     present = set(dnse["timestamp"])

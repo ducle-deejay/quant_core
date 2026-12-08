@@ -24,6 +24,14 @@ def test_a_day_matching_the_brokers_is_kept():
     assert result.bars.equals(session())
 
 
+def test_dnse_matching_one_broker_is_kept_against_a_majority_that_differs():
+    short = session()
+    short.loc[at(short, "11:00"), "volume"] = 6.0
+    result = clean_day(session(), [session(), short, short.copy()])
+    assert result.outcome == "kept"
+    assert result.bars.equals(session())
+
+
 def test_a_minute_lost_by_dnse_is_filled_from_the_brokers():
     dnse = session()[~at(session(), "10:15")]
     result = clean_day(dnse, [session(), session(), session()])
