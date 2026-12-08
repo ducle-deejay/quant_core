@@ -1,17 +1,36 @@
+import numpy as np
 import pandas as pd
 from nautilus_trader.analysis import (
     MaxDrawdown,
     ReturnsAverage,
     ReturnsVolatility,
     SharpeRatio,
+    WinRate,
 )
 
-from methodica.common.metrics import turnover
+from methodica.core.metrics import turnover
 from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.analyzer import ordered_stats
 from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics
 
 RETURN_STATISTICS = [SharpeRatio, ReturnsAverage, ReturnsVolatility, MaxDrawdown]
+
+
+def closed_position_pnls(contracts, close, multiplier, cost_per_contract):
+    held = contracts.shift(1, fill_value=0.0)
+    direction_changed = np.sign(contracts) != np.sign(held)
+    position_id = ((contracts != 0) & direction_changed).cumsum()
+    held_position_id = position_id.shift(1, fill_value=0)
+    closed_contracts = held.abs().where((held != 0) & direction_changed, 0.0)
+    opened_contracts = (contracts - held).abs() - closed_contracts
+    pnl = pd.concat([
+        pd.DataFrame({
+            "position_id": held_position_id,
+            "pnl": held * close.diff().fillna(0) * multiplier - closed_contracts * cost_per_contract,
+        }),
+        pd.DataFrame({"position_id": position_id, "pnl": -opened_contracts * cost_per_contract}),
+    ])
+    return pnl[pnl.position_id > 0].groupby("position_id").pnl.sum().tolist()
 
 
 def performance_statistics(results, forecast_col, book_size, timeframe, horizon, multiplier, cost_per_contract):
@@ -29,6 +48,8 @@ def performance_statistics(results, forecast_col, book_size, timeframe, horizon,
     ordered = list(ordered_stats(stats_returns, {}, stats_forecast).items())
     turnover_at = [name for name, _ in ordered].index("Returns Volatility (252 days)") + 1
     ordered.insert(turnover_at, ("Turnover (round trips per day)", turnover(results.contracts)))
+    realized_pnls = closed_position_pnls(results.contracts, results.close, multiplier, cost_per_contract)
+    ordered.insert(turnover_at + 1, (WinRate().name, WinRate().calculate_from_realized_pnls(realized_pnls)))
     stats = {"Total Net PnL": results.net_pnl.sum(), **dict(ordered)}
 
     return pd.Series({

@@ -1,15 +1,14 @@
 [tool.uv.workspace]
 members = ["src/*"]
-exclude = ["src/alpha-core"]
 
 [tool.uv.sources]
 market-data = { workspace = true }
 methodica = { workspace = true }
 nautilus-bridge = { workspace = true }
-quantcore = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "ipykernel>=7.4.0",
     "nbformat>=5.11.1",
     "pytest>=9.1.1",
     "tabulate>=0.10.0",

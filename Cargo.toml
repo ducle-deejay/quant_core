@@ -1,3 +1,0 @@
-[workspace]
-members = ["src/alpha-core"]
-resolver = "2"

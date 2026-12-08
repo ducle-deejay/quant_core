@@ -4,11 +4,13 @@ from nautilus_trader.model import BarType
 from nautilus_trader.model import Money
 
 from methodica.backtest.analyzer import performance_statistics
-from methodica.backtest.forecast import combination_weights, refine_forecast, standardize
+from methodica.backtest.forecast import combination_weights, refine_forecast
 from methodica.backtest.sizing import target_contracts, optimal_position
-from methodica.common.costs import cost_per_contract
-from methodica.common.dataset import fit_mask, forward_return, load_bars, load_instrument, session_bars
-from methodica.common.signals import raw_signals
+from methodica.common.dataset import load_bars, load_instrument, session_bars
+from methodica.core.costs import cost_per_contract
+from methodica.core.labeler import fit_mask, forward_return
+from methodica.core.signal_processor import standardize
+from methodica.common.signals import aligned_signals
 from nautilus_bridge.backtest.sample_split import sample_window
 from nautilus_bridge.data.trading_days import LOOKBACK_TRADING_DAYS, warmup_start
 
@@ -60,11 +62,10 @@ def run_backtest(
     bars = session_bars(src, timeframe)
 
     start, end = sample_window(sample)
-    fit_start, fit_end = sample_window("FIT")
-    signals = raw_signals(alphas, src, bars.index)
-    standardized_signals = standardize(signals, fit_start, fit_end)
+    signals = aligned_signals(alphas, src, bars.index)
     fwd_ret = forward_return(bars.close, horizon)
     train = fit_mask(bars.index, horizon)
+    standardized_signals = standardize(signals, train)
     weights = combination_weights(standardized_signals, fwd_ret, train)
 
     lookback_start = warmup_start(source_bar_type, start, LOOKBACK_TRADING_DAYS)
@@ -81,4 +82,5 @@ def run_backtest(
     pnl = pnl_frame(contracts, bars.close, multiplier, cost)
     results = bars.join(signals).assign(vol=vol, refined_forecast=refined_forecast, position=position).join(pnl)[test]
     performance = performance_statistics(results, "refined_forecast", book_size, timeframe, horizon, multiplier, cost)
+    
     return results, performance
