@@ -86,7 +86,7 @@ def run_daily(
             details.update(
                 bars=loaded.get("Bar", 0),
                 trades=loaded.get("TradeTick", 0),
-                order_book_rows=loaded.get("OrderBookDepth10", 0),
+                order_book_rows=loaded.get("OrderBookDepth", 0),
             )
         counts.update(loaded)
         missing_bar_timestamps.extend(missing)
@@ -183,7 +183,7 @@ def _reconcile_counts(expected: dict[str, int], loaded: dict[str, int]) -> None:
     observed = {
         "bars": loaded.get("Bar", 0),
         "trades": loaded.get("TradeTick", 0),
-        "orderbook": loaded.get("OrderBookDepth10", 0),
+        "orderbook": loaded.get("OrderBookDepth", 0),
     }
     if observed != expected:
         raise ValueError(f"DNSE raw and catalog record counts differ: {expected} != {observed}")

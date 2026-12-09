@@ -12,6 +12,7 @@ from nautilus_trader.model import AggressorSide
 from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
 from nautilus_trader.model import CryptoPerpetual
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.model import TradeId
 from nautilus_trader.model import TradeTick
 from nautilus_trader.persistence import ParquetDataCatalog
@@ -50,7 +51,7 @@ def test_selects_days_the_catalog_or_raw_bars_lack(tmp_path):
     catalog = ParquetDataCatalog(str(tmp_path))
     px, qty = INSTRUMENT.make_price(1), INSTRUMENT.make_qty(1)
     start = day_bounds(DAY_1)[0]
-    catalog.write_trade_ticks([TradeTick(INSTRUMENT.id, px, qty, AggressorSide.BUY, TradeId("1"), start, start)])
+    catalog.write_trades([TradeTick(INSTRUMENT.id, px, qty, AggressorSide.BUY, TradeId("1"), start, start)])
     kind = BarType.from_str(bar_type(INSTRUMENT.id.value))
     last_minute_of_day_2 = day_bounds(DAY_3)[0] - MINUTE_NS
     catalog.write_bars(
@@ -112,7 +113,7 @@ def test_rewrites_days_that_share_one_catalog_file(tmp_path):
     bars = sorted(catalog.query_bars([str(kind)]), key=lambda bar: bar.ts_event)
     closes = [(datetime.fromtimestamp(bar.ts_event // 10**9, tz=UTC).date(), bar.close.as_double()) for bar in bars]
     assert closes == [(DAY_1, 1.5)] * 3 + [(DAY_2, 2.5)] * 3 + [(DAY_3, 1.0)] * 2
-    intervals = sorted(catalog.get_intervals(BARS, str(kind)))
+    intervals = sorted(catalog.get_intervals(NautilusDataType.Bar, str(kind)))
     assert all(previous[1] < current[0] for previous, current in itertools.pairwise(intervals))
 
 

@@ -23,6 +23,7 @@ from typing import Any
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.persistence import ParquetDataCatalog
 
 from market_data import LOCAL_TIMEZONE
@@ -244,7 +245,7 @@ def publish_catalog(catalog_path: Path, published_root: Path, end: pd.Timestamp 
         catalog = ParquetDataCatalog(str(staged))
         # Only directories under bars are bar types
         for bar_type in (path for path in (staged / "data" / "bars").iterdir() if path.is_dir()):
-            catalog.delete_data_range("bars", bar_type.name, start=end.value)
+            catalog.delete_data_range(NautilusDataType.Bar, bar_type.name, start=end.value)
     # Readable by anyone who can enter published_root, whatever the source catalog's mode
     staged.chmod(0o755)
     if published.exists():
@@ -307,7 +308,7 @@ def count_day_records(catalog_path: Path, day: date) -> tuple[int, int, int]:
     start, end = _local_day_bounds(day)
     return (
         len(catalog.query_bars([BAR_TYPE], start=start, end=end)),
-        len(catalog.query_trade_ticks(start=start, end=end)),
+        len(catalog.query_trades(start=start, end=end)),
         len(catalog.query_order_book_depths(start=start, end=end)),
     )
 
@@ -446,7 +447,7 @@ def alert_ingested(
             *run,
             ("Bars", f"{_count(dnse, 'Bar')}/{FULL_DAY_BARS}", True),
             ("Trades", trades, True),
-            ("Order book", f"{_count(dnse, 'OrderBookDepth10'):,}", True),
+            ("Order book", f"{_count(dnse, 'OrderBookDepth'):,}", True),
             *details,
         ),
     )

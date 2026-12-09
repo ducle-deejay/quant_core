@@ -11,7 +11,7 @@ from nautilus_trader.model import AggressorSide
 from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
 from nautilus_trader.model import BookOrder
-from nautilus_trader.model import OrderBookDepth10
+from nautilus_trader.model import OrderBookDepth
 from nautilus_trader.model import OrderSide
 from nautilus_trader.model import TradeId
 from nautilus_trader.model import TradeTick
@@ -316,8 +316,8 @@ def _transform_depth(directory: Path, instrument: Any) -> Iterator[list[Any]]:
             yield _depth_objects(emitted, instrument)
 
 
-def _depth_objects(frame: pd.DataFrame, instrument: Any) -> list[OrderBookDepth10]:
-    result: list[OrderBookDepth10] = []
+def _depth_objects(frame: pd.DataFrame, instrument: Any) -> list[OrderBookDepth]:
+    result: list[OrderBookDepth] = []
     for row in frame.itertuples(index=False):
         ts_event = int(pd.Timestamp(row.ts_event).value)
         bids = [
@@ -339,7 +339,7 @@ def _depth_objects(frame: pd.DataFrame, instrument: Any) -> list[OrderBookDepth1
             for level in range(DEPTH_LEVELS)
         ]
         result.append(
-            OrderBookDepth10(
+            OrderBookDepth(
                 instrument_id=instrument.id,
                 bids=bids,
                 asks=asks,

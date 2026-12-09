@@ -7,6 +7,8 @@ from typing import Any
 
 import pandas as pd
 from nautilus_trader.model import FuturesContract
+from nautilus_trader.model import NautilusDataType
+from nautilus_trader.model import NautilusInstrumentType
 from nautilus_trader.model import PerpetualContract
 from nautilus_trader.persistence import ParquetDataCatalog
 
@@ -14,9 +16,11 @@ from market_data import LOCAL_TIMEZONE
 from market_data.sources.dnse.validate import validate_transformed_batch
 
 
-REQUIRED_CATALOG_TYPES = {"bars", "instruments", "order_book_depths", "trades"}
-# Data type names ParquetDataCatalog.delete_data_range accepts; depth is not its directory name
-DELETE_TYPE_NAMES = {"Bar": "bars", "TradeTick": "trades", "OrderBookDepth10": "order_book_depth10"}
+DATA_TYPES = {
+    "Bar": NautilusDataType.Bar,
+    "TradeTick": NautilusDataType.TradeTick,
+    "OrderBookDepth": NautilusDataType.OrderBookDepth,
+}
 
 
 def load_day(
@@ -54,23 +58,25 @@ def load_day(
         type_name = type(batch[0]).__name__
         writer = {
             "Bar": catalog.write_bars,
-            "TradeTick": catalog.write_trade_ticks,
-            "OrderBookDepth10": catalog.write_order_book_depths,
+            "TradeTick": catalog.write_trades,
+            "OrderBookDepth": catalog.write_order_book_depths,
         }[type_name]
         # A day is written in several batches; clear what an earlier load of that day
         # left before its first batch, since the catalog rejects rows inside a range it
         # already covers
-        key = (DELETE_TYPE_NAMES[type_name], _identifier(batch[0]))
+        key = (DATA_TYPES[type_name], _identifier(batch[0]))
         if key not in cleared:
             catalog.delete_data_range(*key, *_local_day_bounds(batch[0].ts_init))
             cleared.add(key)
         writer(batch)
         counts[type(batch[0]).__name__] += len(batch)
 
-    available = set(catalog.list_data_types())
-    missing = REQUIRED_CATALOG_TYPES - available
+    available = catalog.list_data_types()
+    missing = [str(data_type) for data_type in DATA_TYPES.values() if data_type not in available]
+    if not any(isinstance(data_type, NautilusInstrumentType) for data_type in available):
+        missing.append("instruments")
     if missing:
-        raise ValueError(f"Nautilus catalog is missing required data types: {sorted(missing)}")
+        raise ValueError(f"Nautilus catalog is missing required data types: {missing}")
     return dict(counts)
 
 

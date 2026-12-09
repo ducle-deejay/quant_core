@@ -8,9 +8,11 @@ from nautilus_trader.backtest import BacktestNode
 from nautilus_trader.backtest import BacktestResult
 from nautilus_trader.config import BacktestDataConfig
 from nautilus_trader.config import BacktestRunConfig
+from nautilus_trader.config import DataCatalogConfig
 from nautilus_trader.model import BarType
 from nautilus_trader.model import InstrumentId
 from nautilus_trader.model import Money
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.model import StrategyId
 from nautilus_trader.persistence import ParquetDataCatalog
 
@@ -66,8 +68,8 @@ def run_backtest(
         venues=[venue_config(instrument_id, book_size, commission)],
         data=[
             BacktestDataConfig(
-                data_type="Bar",
-                catalog_path=catalog,
+                data_type=NautilusDataType.Bar,
+                catalog=DataCatalogConfig(catalog),
                 bar_types=[str(source_bar_type)],
             ),
         ],

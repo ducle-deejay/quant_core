@@ -10,14 +10,17 @@ from typing import Any
 import pyarrow.parquet as pq
 from nautilus_trader.model import Bar
 from nautilus_trader.model import CryptoPerpetual
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.model import TradeTick
 from nautilus_trader.persistence import ParquetDataCatalog
 
 from market_data.sources.binance.extract import BARS
+from market_data.sources.binance.extract import TRADES
 
 
 NANOS_PER_DAY = 86_400 * 10**9
 ONE_MINUTE_NS = 60 * 10**9
+DATA_TYPES = {BARS: NautilusDataType.Bar, TRADES: NautilusDataType.TradeTick}
 
 
 def write_instruments(catalog: ParquetDataCatalog, instruments: list[CryptoPerpetual]) -> list[CryptoPerpetual]:
@@ -44,18 +47,18 @@ def day_window(dataset: str, day: date) -> tuple[int, int]:
 
 
 def clear_day(catalog: ParquetDataCatalog, dataset: str, identifier: str, day: date) -> None:
-    catalog.delete_data_range(dataset, identifier, *day_window(dataset, day))
+    catalog.delete_data_range(DATA_TYPES[dataset], identifier, *day_window(dataset, day))
 
 
 def write(catalog: ParquetDataCatalog, catalog_path: Path, records: list[TradeTick] | list[Bar]) -> int:
-    writer = catalog.write_bars if isinstance(records[0], Bar) else catalog.write_trade_ticks
+    writer = catalog.write_bars if isinstance(records[0], Bar) else catalog.write_trades
     return pq.ParquetFile(catalog_path / writer(records)).metadata.num_rows
 
 
 def stored_days(catalog: ParquetDataCatalog, dataset: str, identifier: str) -> set[date]:
     shift = ONE_MINUTE_NS if dataset == BARS else 0
     days: set[date] = set()
-    for first, last in catalog.get_intervals(dataset, identifier):
+    for first, last in catalog.get_intervals(DATA_TYPES[dataset], identifier):
         day = _day(first - shift)
         while day <= _day(last - shift):
             days.add(day)
@@ -67,7 +70,7 @@ def consolidate(
     catalog: ParquetDataCatalog, dataset: str, identifier: str, period_nanos: int, start: date | None, end: date | None,
 ) -> None:
     catalog.consolidate_data_by_period(
-        type_name=dataset,
+        data_type=DATA_TYPES[dataset],
         identifier=identifier,
         period_nanos=period_nanos,
         start=day_window(dataset, start)[0] if start else None,

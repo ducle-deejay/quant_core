@@ -42,7 +42,7 @@ from nautilus_trader.model import (
     BarType,
     BookOrder,
     InstrumentId,
-    OrderBookDepth10,
+    OrderBookDepth,
     OrderSide,
     Price,
     PriceType,
@@ -260,10 +260,6 @@ def dnse_levels_to_book_orders(
         for level in levels[:10]
     ]
     counts = [int(level.quantity) for level in levels[:10]]
-    placeholder = BookOrder(None, Price(0, price_precision), Quantity(0, volume_precision), 0)
-    while len(orders) < 10:
-        orders.append(placeholder)
-        counts.append(0)
     return orders, counts
 
 
@@ -275,13 +271,13 @@ def dnse_quote_to_nautilus_depth10(
     timezone_name: str = VN_TZ,
     fallback_ts_ns: int = 0,
     symbol: str | None = None,
-) -> OrderBookDepth10:
-    """Convert a DNSE top-price payload (ten levels per side) to a Depth10 snapshot."""
+) -> OrderBookDepth:
+    """Convert a DNSE top-price payload (up to ten levels per side) to a depth snapshot."""
     ts_event, ts_init = dnse_payload_timestamps(quote, timezone_name, fallback_ts_ns)
     bids, bid_counts = dnse_levels_to_book_orders(quote.bid, OrderSide.BUY, price_precision, volume_precision)
     asks, ask_counts = dnse_levels_to_book_orders(quote.offer, OrderSide.SELL, price_precision, volume_precision)
     # DNSE does not expose order counts per level; the level size stands in for it.
-    return OrderBookDepth10(
+    return OrderBookDepth(
         instrument_id=InstrumentId(Symbol(symbol or quote.symbol), Venue(venue)),
         bids=bids,
         asks=asks,
@@ -624,10 +620,14 @@ class DnseLiveDataClient(MarketDataClient):
         return None
 
     async def _subscribe_bars(self, command: SubscribeBars) -> None:
-        resolution = bar_type_to_dnse_resolution(command.bar_type)
-        symbol = command.bar_type.instrument_id.symbol.value
+        for bar_type in command.bar_types:
+            await self._subscribe_bar_type(bar_type)
+
+    async def _subscribe_bar_type(self, bar_type: BarType) -> None:
+        resolution = bar_type_to_dnse_resolution(bar_type)
+        symbol = bar_type.instrument_id.symbol.value
         key = SubscriptionKey(symbol=symbol, resolution=resolution)
-        self._bar_types_by_key[key] = command.bar_type
+        self._bar_types_by_key[key] = bar_type
         if key in self._subscribed_keys:
             return
 
@@ -647,8 +647,12 @@ class DnseLiveDataClient(MarketDataClient):
         self._subscribed_keys.add(key)
 
     async def _unsubscribe_bars(self, command: UnsubscribeBars) -> None:
-        resolution = bar_type_to_dnse_resolution(command.bar_type)
-        symbol = command.bar_type.instrument_id.symbol.value
+        for bar_type in command.bar_types:
+            await self._unsubscribe_bar_type(bar_type)
+
+    async def _unsubscribe_bar_type(self, bar_type: BarType) -> None:
+        resolution = bar_type_to_dnse_resolution(bar_type)
+        symbol = bar_type.instrument_id.symbol.value
         key = SubscriptionKey(symbol=symbol, resolution=resolution)
         self._bar_types_by_key.pop(key, None)
         self._subscribed_keys.discard(key)

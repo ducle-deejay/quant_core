@@ -6,6 +6,7 @@ from datetime import datetime
 import pandas as pd
 
 from nautilus_trader.model import BarType
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.persistence import ParquetDataCatalog
 
 from nautilus_bridge.data.catalog import catalog_path
@@ -33,7 +34,7 @@ def warmup_start(
     path = catalog_path(bar_type.instrument_id.venue.value)
     catalog = ParquetDataCatalog(str(path))
 
-    first_ts = catalog.query_first_timestamp("bars", str(bar_type))
+    first_ts = catalog.query_first_timestamp(NautilusDataType.Bar, str(bar_type))
     if first_ts is None:
         raise ValueError(f"No {bar_type} bars in the catalog at {path}")
     first = pd.Timestamp(first_ts, tz="UTC")

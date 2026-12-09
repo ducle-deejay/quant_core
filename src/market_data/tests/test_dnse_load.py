@@ -7,7 +7,7 @@ from nautilus_trader.model import AggressorSide
 from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
 from nautilus_trader.model import BookOrder
-from nautilus_trader.model import OrderBookDepth10
+from nautilus_trader.model import OrderBookDepth
 from nautilus_trader.model import OrderSide
 from nautilus_trader.model import TradeId
 from nautilus_trader.model import TradeTick
@@ -37,7 +37,7 @@ def day_batches(day: str, price: float) -> list[list]:
         return [BookOrder(side, px, qty, 0) for _ in range(10)]
 
     depth = [
-        OrderBookDepth10(INSTRUMENT.id, levels(OrderSide.BUY), levels(OrderSide.SELL), [0] * 10, [0] * 10, 0, 0, t.value, t.value)
+        OrderBookDepth(INSTRUMENT.id, levels(OrderSide.BUY), levels(OrderSide.SELL), [0] * 10, [0] * 10, 0, 0, t.value, t.value)
         for t in opens
     ]
     return [[INSTRUMENT], bars, trades[:2], trades[2:], depth]
@@ -47,7 +47,7 @@ def stored(path) -> dict[str, list[float]]:
     catalog = ParquetDataCatalog(str(path))
     return {
         "bars": [bar.close.as_double() for bar in catalog.query_bars([BAR_TYPE])],
-        "trades": [trade.price.as_double() for trade in catalog.query_trade_ticks()],
+        "trades": [trade.price.as_double() for trade in catalog.query_trades()],
         "depth": [depth.bids[0].price.as_double() for depth in catalog.query_order_book_depths()],
     }
 

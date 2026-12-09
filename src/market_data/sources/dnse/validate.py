@@ -90,10 +90,10 @@ def validate_transformed_batch(data: list[Any]) -> None:
     timestamps = [item.ts_init for item in data if hasattr(item, "ts_init")]
     if timestamps != sorted(timestamps):
         raise ValueError(f"Transformed {type(data[0]).__name__} timestamps are not monotonic")
-    if type(data[0]).__name__ == "OrderBookDepth10":
+    if type(data[0]).__name__ == "OrderBookDepth":
         for depth in data:
-            if len(depth.bids) != 10 or len(depth.asks) != 10:
-                raise ValueError("DNSE depth does not contain exactly 10 levels per side")
+            if len(depth.bids) > 10 or len(depth.asks) > 10:
+                raise ValueError("DNSE depth contains more than 10 levels per side")
             if any(depth.bid_counts) or any(depth.ask_counts):
                 raise ValueError("DNSE depth invents order counts")
             if depth.flags != 0 or depth.sequence != 0 or depth.ts_init != depth.ts_event:

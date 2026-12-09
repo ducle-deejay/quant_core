@@ -9,7 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "dnse-sdk-openapi>=2.0.0",
     "nautilus-bridge",
-    "nautilus-trader==2.0.0rc5",
+    "nautilus-trader==2.0.0rc10",
     "pandas>=2.3.3",
     "pyarrow",
     "python-dotenv>=1.2.2",

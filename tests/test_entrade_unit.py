@@ -32,7 +32,7 @@ from nautilus_trader.model import (
     ClientOrderId,
     InstrumentId,
     MarketOrder,
-    OrderBookDepth10,
+    OrderBookDepth,
     OrderSide,
     OrderStatus,
     OrderType,
@@ -357,7 +357,7 @@ def test_dnse_closed_bars_skip_weekends_and_repeated_bars() -> None:
     client, trading, _ = _dnse_client()
     asyncio.run(client._connect())
     bar_type = build_bar_type_for_symbol("VN30F1M", "1", "HNX")
-    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_type=bar_type)))
+    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_types=[bar_type])))
 
     for open_s, close in (
         (BAR_OPEN_S + 2 * 86_400, 990.5),  # 2025-01-04 is a Saturday
@@ -392,7 +392,7 @@ def test_bars_missed_during_a_disconnect_are_recovered_without_a_strategy_reques
     client, trading, _ = _dnse_client(rest=rest, clock=clock)
     asyncio.run(client._connect())
     bar_type = build_bar_type_for_symbol("VN30F1M", "1", "HNX")
-    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_type=bar_type)))
+    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_types=[bar_type])))
 
     trading.emit("ohlc_closed", _ohlc(BAR_OPEN_S, 1000.0))
     trading.emit("reconnected", {"session_id": "next"})
@@ -419,7 +419,7 @@ def test_bar_recovery_retries_three_times_before_reporting_an_error(
     client, trading, _ = _dnse_client(rest=rest, clock=FakeClock((BAR_OPEN_S + 150) * 1_000_000_000))
     asyncio.run(client._connect())
     bar_type = build_bar_type_for_symbol("VN30F1M", "1", "HNX")
-    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_type=bar_type)))
+    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_types=[bar_type])))
     trading.emit("ohlc_closed", _ohlc(BAR_OPEN_S, 1000.0))
 
     trading.emit("reconnected", {})
@@ -477,7 +477,7 @@ def test_bar_watchdog_reports_missing_minute_bars_only_during_sessions(
     client, trading, _ = _dnse_client(clock=clock)
     asyncio.run(client._connect())
     bar_type = build_bar_type_for_symbol("VN30F1M", "1", "HNX")
-    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_type=bar_type)))
+    asyncio.run(client._subscribe_bars(SimpleNamespace(bar_types=[bar_type])))
     if last_bar_local is not None:
         clock.now_ns = _local_ns(last_bar_local)
         trading.emit("ohlc_closed", _ohlc(BAR_OPEN_S, 1000.0))
@@ -503,7 +503,7 @@ def test_each_quote_and_trade_is_published_once_and_only_from_the_main_board() -
     trading.emit("trade", _trade("41I1G9000"))
     trading.emit("trade", _trade("41I1G9000", board="T3"))
 
-    assert [type(data) for data in client.data] == [QuoteTick, OrderBookDepth10, TradeTick]
+    assert [type(data) for data in client.data] == [QuoteTick, OrderBookDepth, TradeTick]
     # The installed SDK resubscribes only the last symbol list sent per channel.
     quote_subscriptions = [kwargs for kind, kwargs in trading.subscriptions if kind == "quote"]
     assert quote_subscriptions[-1]["symbols"] == ["41I1G8000", "41I1G9000"]
@@ -550,7 +550,7 @@ def test_quote_and_depth_conversion_keep_the_book_levels() -> None:
         Price.from_str("1940.5"),
         Price.from_str("1940.4"),
     ]
-    assert depth.bids[3].size == Quantity.from_int(0)  # padded to ten levels
+    assert len(depth.bids) == 3
 
 
 def test_trade_conversion_uses_the_session_volume_as_trade_id() -> None:
@@ -602,7 +602,7 @@ def _client_without_working_dates(
         asyncio.run(client._connect())
     asyncio.run(
         client._subscribe_bars(
-            SimpleNamespace(bar_type=build_bar_type_for_symbol("VN30F1M", "1", "HNX")),
+            SimpleNamespace(bar_types=[build_bar_type_for_symbol("VN30F1M", "1", "HNX")]),
         ),
     )
     return client, trading

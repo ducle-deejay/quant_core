@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
+from nautilus_trader.model import NautilusDataType
 from nautilus_trader.persistence import ParquetDataCatalog
 
 from market_data.daily import FULL_DAY_BARS
@@ -99,13 +100,13 @@ def test_consolidation_leaves_one_ordered_file_per_directory(tmp_path):
     for day in ("2026-09-28", "2026-09-30", "2026-10-01"):  # one load per day leaves one file per day
         load_day(catalog_path=tmp_path, transformed=day_batches(day, 100.0))
     catalog = ParquetDataCatalog(str(tmp_path))
-    intervals = catalog.get_intervals("trades", str(INSTRUMENT.id))
+    intervals = catalog.get_intervals(NautilusDataType.TradeTick, str(INSTRUMENT.id))
     assert len(intervals) > 1
 
     catalog_consolidator(tmp_path)()
 
-    assert catalog.get_intervals("trades", str(INSTRUMENT.id)) == [(intervals[0][0], intervals[-1][1])]
-    for records in (catalog.query_bars([BAR_TYPE]), catalog.query_trade_ticks(), catalog.query_order_book_depths()):
+    assert catalog.get_intervals(NautilusDataType.TradeTick, str(INSTRUMENT.id)) == [(intervals[0][0], intervals[-1][1])]
+    for records in (catalog.query_bars([BAR_TYPE]), catalog.query_trades(), catalog.query_order_book_depths()):
         ts_init = [record.ts_init for record in records]
         assert len(ts_init) == 12 and ts_init == sorted(ts_init)
 
@@ -122,7 +123,7 @@ def test_published_catalog_holds_no_bars_from_end_onward_and_keeps_every_tick(tm
     published = ParquetDataCatalog(str(tmp_path / "published" / "catalog"))
     bars = published.query_bars([BAR_TYPE])
     assert len(bars) == 4 and all(bar.ts_init < end.value for bar in bars)
-    assert len(published.query_trade_ticks()) == 8 and len(published.query_order_book_depths()) == 8
+    assert len(published.query_trades()) == 8 and len(published.query_order_book_depths()) == 8
 
 
 @pytest.mark.parametrize(("n_bars", "complete"), [(FULL_DAY_BARS - 3, True), (0, False)])
@@ -138,7 +139,7 @@ def test_a_day_is_complete_once_dnse_bars_are_loaded_even_with_minutes_without_a
             for t in opens
         ])
     _, _, trades, more_trades, depth = day_batches("2026-09-29", 100.0)
-    catalog.write_trade_ticks(trades + more_trades)
+    catalog.write_trades(trades + more_trades)
     catalog.write_order_book_depths(depth)
     assert day_is_complete(tmp_path, date(2026, 9, 29)) is complete
 

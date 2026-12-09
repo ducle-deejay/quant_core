@@ -7,7 +7,7 @@ name = "nautilus-bridge"
 version = "0.6.0"
 requires-python = ">=3.14"
 dependencies = [
-    "nautilus-trader[visualization]==2.0.0rc5",
+    "nautilus-trader[visualization]==2.0.0rc10",
     "dnse-sdk-openapi>=2.0.0",
     "paho-mqtt>=2.1.0",
     "pandas>=2.3.3",
