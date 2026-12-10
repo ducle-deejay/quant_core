@@ -12,4 +12,4 @@ The script asks for the researcher's `sudo` password to install `cifs-utils` and
 
 The script writes `DATA_ROOT=/mnt/published` to `~/.env`, replacing any earlier `DATA_ROOT` line there. Backtests find the catalog by searching for a `.env` from the working directory upward, so any backtest run under the home directory uses it, unless a closer `.env` exists.
 
-To update, change `VERSION` in the script, send it again, and the researcher runs it again.
+The script installs the latest released `nautilus-bridge` and `methodica`. A researcher who has already run it updates with the command in the release alert of the `package-release` Discord channel.
