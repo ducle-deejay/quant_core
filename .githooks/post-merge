@@ -9,8 +9,9 @@ env_value() {
     sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1 | sed 's/^"\(.*\)"$/\1/'
 }
 PACKAGES=$(env_value PACKAGE_INDEX_DIR)
+PACKAGE_INDEX_URL=$(env_value PACKAGE_INDEX_URL)
 DATA_ROOT=$(env_value DATA_ROOT)
-for variable in PACKAGE_INDEX_DIR:"$PACKAGES" DATA_ROOT:"$DATA_ROOT"; do
+for variable in PACKAGE_INDEX_DIR:"$PACKAGES" PACKAGE_INDEX_URL:"$PACKAGE_INDEX_URL" DATA_ROOT:"$DATA_ROOT"; do
     [ -n "${variable#*:}" ] || { echo "release stopped: ${variable%%:*} is not set in .env" >&2; exit 1; }
 done
 PUBLISHED_DATA_ROOT=$DATA_ROOT/published
@@ -104,6 +105,7 @@ for entry in nautilus-bridge:nautilus_bridge methodica:methodica; do
     previous=$(latest_tag "$package" | sed "s/^$package-v//")
     echo "$package: $previous -> $version"
     sed 's/^/  - /' "$out/$package.breaking"
+    printf '%s\t%s\t%s\n' "$package" "$previous" "$version" >>"$out/released.tsv"
     build "$package" "$dir" "$version"
     released="$released $package:$dir:$version"
     wheels="$wheels $out/$dir-$version-py3-none-any.whl"
@@ -150,3 +152,48 @@ for entry in $released; do
     echo "$package: published $dir-$version-py3-none-any.whl"
 done
 git push origin $tags || echo "tags not pushed:$tags; push them with: git push origin$tags" >&2
+
+# The packages are already published, so a failed alert only warns
+"$PWD/.venv/bin/python" - "$out" "$(latest_tag nautilus-bridge)" "$(latest_tag methodica)" "$PACKAGE_INDEX_URL" <<'ALERT' || echo "release alert not sent" >&2
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from dotenv import find_dotenv
+from dotenv import load_dotenv
+
+from market_data.notify import GREEN
+from market_data.notify import Alert
+from market_data.notify import DiscordWebhook
+from market_data.notify import code_block
+
+out = Path(sys.argv[1])
+bridge = sys.argv[2].removeprefix("nautilus-bridge-v")
+methodica = sys.argv[3].removeprefix("methodica-v")
+index_url = sys.argv[4]
+load_dotenv(find_dotenv(usecwd=True))
+url = os.getenv("DISCORD_WEBHOOK_PACKAGE_RELEASE", "").strip()
+if not url:
+    print("release alert not sent: DISCORD_WEBHOOK_PACKAGE_RELEASE is empty")
+    sys.exit(0)
+
+releases = []
+for line in (out / "released.tsv").read_text().splitlines():
+    package, previous, version = line.split("\t")
+    releases.append(f"{package} {previous} -> {version}")
+command = (
+    "~/nautilus-env/bin/pip install \\\n"
+    f"    --index-url {index_url} \\\n"
+    f"    --trusted-host {urlsplit(index_url).hostname} \\\n"
+    f"    nautilus-bridge=={bridge} methodica=={methodica}"
+)
+DiscordWebhook(url, username="QuantCore Research Notify").send(
+    Alert(
+        "New release",
+        GREEN,
+        (("Versions", code_block("\n".join(releases)), False), ("Update", code_block(command), False)),
+    )
+)
+print("release alert sent")
+ALERT
