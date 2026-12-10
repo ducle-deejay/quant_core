@@ -9,9 +9,7 @@ from nautilus_trader.common import DataActorConfig
 from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
 from nautilus_trader.model import CustomData
-from nautilus_trader.model import InstrumentId
 
-from nautilus_bridge.alphas.session_resampling import SessionResampler
 from nautilus_bridge.alphas.session_resampling import TargetBarRow
 from nautilus_bridge.alphas.session_resampling import bar_row
 from nautilus_bridge.alphas.forecast_runtime import AlphaFn
@@ -28,18 +26,14 @@ class CryptoForecastActorConfig(DataActorConfig):
     def __init__(
         self,
         *,
-        instrument_id: InstrumentId,
         source_bar_type: BarType,
-        timeframe: str,
         sessions: TradingSessions,
         alpha_fn: AlphaFn,
         precomputed_forecast: pd.Series | None = None,
         **_kwargs: object,
     ) -> None:
         super().__init__()
-        self.instrument_id = instrument_id
         self.source_bar_type = source_bar_type
-        self.timeframe = timeframe
         self.sessions = sessions
         self.alpha_fn = alpha_fn
         self.precomputed_forecast = precomputed_forecast
@@ -49,7 +43,7 @@ class CryptoForecastActor(DataActor):
 
     def __init__(self, config: CryptoForecastActorConfig) -> None:
         super().__init__(config)
-        self.resampler = SessionResampler(config.timeframe, config.sessions)
+        self.last_ts_init: int | None = None
         self.forecast_runtime: ForecastRuntime
         if config.precomputed_forecast is not None:
             self.forecast_runtime = PrecomputedForecast(config.precomputed_forecast)
@@ -71,23 +65,28 @@ class CryptoForecastActor(DataActor):
         self.request_bars(self.config.source_bar_type, start=start)
 
     def on_historical_bars(self, bars: Sequence[Bar]) -> None:
-        target_bars: list[TargetBarRow] = []
-        for bar in sorted(bars, key=lambda bar: bar.ts_init):
-            target_bars.extend(self.resampler.update(bar_row(bar)))
-        self.forecast_runtime.warmup(target_bars)
+        minute_bars = [row for bar in sorted(bars, key=lambda bar: bar.ts_init) if (row := self._minute_bar(bar))]
+        self.forecast_runtime.warmup(minute_bars)
 
     def on_bar(self, bar: Bar) -> None:
-        for target_bar in self.resampler.update(bar_row(bar)):
-            self._publish(target_bar)
+        minute_bar = self._minute_bar(bar)
+        if minute_bar is not None:
+            self._publish(minute_bar)
 
-    def _publish(self, target_bar: TargetBarRow) -> None:
-        forecast = self.forecast_runtime.update(target_bar)
+    def _minute_bar(self, bar: Bar) -> TargetBarRow | None:
+        if self.last_ts_init is not None and bar.ts_init <= self.last_ts_init:
+            return None
+        self.last_ts_init = bar.ts_init
+        return bar_row(bar)[1:]
+
+    def _publish(self, minute_bar: TargetBarRow) -> None:
+        forecast = self.forecast_runtime.update(minute_bar)
         if forecast is None:
             return
 
         forecast_data = ForecastData(
             forecast=forecast,
-            ts_event=target_bar[0],
+            ts_event=minute_bar[0],
             ts_init=self.clock.timestamp_ns(),
         )
         self.publish_data(ForecastData.TYPE, CustomData(ForecastData.TYPE, forecast_data))
