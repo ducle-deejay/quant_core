@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+message=$(sed '/^# -* >8 -*$/,$d' "$1" | grep -v '^#' || true)
+subject=$(printf '%s\n' "$message" | sed -n '/./{p;q;}')
+
+marker=no
+printf '%s\n' "$subject" | grep -Eq '^[a-z]+(\([^)]*\))?!: ' && marker=yes
+footer=no
+printf '%s\n' "$message" | grep -Eq '^BREAKING[ -]CHANGE: .+' && footer=yes
+
+if [ "$marker" != "$footer" ]; then
+    echo "commit-msg: a breaking commit needs both \`!\` before the colon and a \`BREAKING CHANGE: ...\` footer; see 'Breaking marker' in AGENTS.md" >&2
+    exit 1
+fi
