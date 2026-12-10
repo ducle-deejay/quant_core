@@ -27,6 +27,7 @@ packages = [
     "nautilus_bridge.alphas",
     "nautilus_bridge.analyzer",
     "nautilus_bridge.backtest",
+    "nautilus_bridge.backtest.configs",
     "nautilus_bridge.data",
     "nautilus_bridge.instruments",
     "nautilus_bridge.instruments.derivatives",

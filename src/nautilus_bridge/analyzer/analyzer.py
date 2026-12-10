@@ -22,10 +22,9 @@ from nautilus_trader.analysis import create_tearsheet
 from nautilus_trader.analysis import register_tearsheet_chart
 from nautilus_trader.analysis.tearsheet import _render_run_info
 from nautilus_trader.model import InstrumentId
-from nautilus_trader.model import Money
 
-from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics
+from nautilus_bridge.analyzer.statistics import TRADING_DAYS_PER_YEAR
 from nautilus_bridge.analyzer.statistics import HoldingPeriod
 from nautilus_bridge.analyzer.statistics import Turnover
 from nautilus_bridge.backtest.sample_split import period_label
@@ -190,9 +189,10 @@ def analyze(
     forecast: pd.Series,
     close: pd.Series,
     instrument_id: InstrumentId,
-    timeframe: str,
-    commission: str,
+    bars_per_day: int,
+    cost_per_unit: float | pd.Series,
     alpha: str,
+    trading_days_per_year: int = TRADING_DAYS_PER_YEAR,
     show_tearsheet: bool = False,
 ) -> None:
 
@@ -200,12 +200,15 @@ def analyze(
     end = pd.Timestamp(run_configs.end, tz="UTC")
 
     in_period = (close.index >= start.value) & (close.index <= end.value)
+    if isinstance(cost_per_unit, pd.Series):
+        cost_per_unit = cost_per_unit[in_period]
     forecast_stats = forecast_statistics(
         forecast[in_period],
         close[in_period],
-        bars_per_day(timeframe),
+        bars_per_day,
         node.get_engine_cache(run_configs.id).instrument(instrument_id).multiplier.as_double(),
-        Money.from_str(commission).as_double(),
+        cost_per_unit,
+        trading_days_per_year=trading_days_per_year,
     )
 
     tearsheet_config = TearsheetConfig(

@@ -63,10 +63,14 @@ def bars_per_day(timeframe: str, sessions: TradingSessions = VN30F1M_SESSIONS) -
     return len(np.unique(session_bar_end(np.array(minute_closes), timeframe, sessions)))
 
 
-def resample_by_session(bars: pd.DataFrame, timeframe: str) -> pd.DataFrame:
+def resample_by_session(
+    bars: pd.DataFrame,
+    timeframe: str,
+    sessions: TradingSessions = VN30F1M_SESSIONS,
+) -> pd.DataFrame:
     bars = bars.sort_values("ts_init", kind="stable")
     bar_end = pd.Index(
-        _session_bar_end(bars["ts_init"].to_numpy(), _parse_timeframe(timeframe), VN30F1M_SESSIONS),
+        _session_bar_end(bars["ts_init"].to_numpy(), _parse_timeframe(timeframe), sessions),
         name="bar_end",
     )
     return bars.groupby(bar_end, sort=True).agg(

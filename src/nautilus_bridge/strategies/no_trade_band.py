@@ -9,9 +9,9 @@ from __future__ import annotations
 # otherwise trade to the nearer edge.
 
 
-def next_position(current: float, target: float, half_width: float) -> float:
-    lower = target - half_width
-    upper = target + half_width
+def next_position(current: float, target: float, max_deviation: float) -> float:
+    lower = target - max_deviation
+    upper = target + max_deviation
     if current < lower:
         return lower
     if current > upper:
