@@ -13,6 +13,7 @@ from nautilus_bridge.data.trading_days import VN_TZ
 from nautilus_bridge.data.trading_days import trading_day
 
 AlphaFn = Callable[[pd.DataFrame], pd.Series]
+VolatilityModel = Callable[[pd.DataFrame, int], pd.Series]
 
 
 class PrecomputedForecast:

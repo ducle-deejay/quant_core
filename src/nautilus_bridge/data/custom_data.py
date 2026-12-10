@@ -11,4 +11,13 @@ class ForecastData:
     ts_event: int
     ts_init: int
 
+
+@dataclass(frozen=True)
+class VolatilityData:
+    TYPE = DataType("VolatilityData")
+
+    volatility: float
+    ts_event: int
+    ts_init: int
+
 from nautilus_trader.model import register_custom_data_class
