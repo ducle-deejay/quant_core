@@ -55,7 +55,6 @@ class CryptoDirectionalStrategyConfig(StrategyConfig):
 
 
 class CryptoDirectionalStrategy(Strategy):
-
     def __init__(self, config: CryptoDirectionalStrategyConfig) -> None:
         super().__init__(config)
         self.instrument = None
@@ -82,7 +81,9 @@ class CryptoDirectionalStrategy(Strategy):
             return
         bar = self.cache.bar(self.config.bar_type.standard())
         if bar is None:
-            self.log.error(f"No {self.config.bar_type} bar in cache, skipped rebalance at forecast {self.forecast.forecast}")
+            self.log.error(
+                f"No {self.config.bar_type} bar in cache, skipped rebalance at forecast {self.forecast.forecast}"
+            )
             return
 
         self._rebalance(bar)
@@ -121,7 +122,9 @@ class CryptoDirectionalStrategy(Strategy):
                 f"(max {max_quantity} at {self.config.leverage}x book), forecast {self.forecast.forecast}"
             )
 
-        is_increasing = target_quantity > current_quantity >= 0 or target_quantity < current_quantity <= 0
+        is_increasing = (
+            target_quantity > current_quantity >= 0 or target_quantity < current_quantity <= 0
+        )
         if is_increasing:
             self._submit_opening_order(abs(target_quantity) - abs(current_quantity), bar)
             return
@@ -152,7 +155,9 @@ class CryptoDirectionalStrategy(Strategy):
             return
         self._submit_order(side, order_quantity, price, reduce_only=False)
 
-    def _submit_order(self, side: OrderSide, quantity: Decimal, price: Price, reduce_only: bool) -> None:
+    def _submit_order(
+        self, side: OrderSide, quantity: Decimal, price: Price, reduce_only: bool
+    ) -> None:
         expire_time = self.clock.timestamp_ns() + secs_to_nanos(self.config.order_ttl_minutes * 60)
         order = self.order_factory.limit(
             instrument_id=self.config.instrument_id,
@@ -178,7 +183,9 @@ class CryptoDirectionalStrategy(Strategy):
         return self._round_to_increment(notional / self._notional_per_quantity(price), ROUND_DOWN)
 
     def _max_quantity(self, price: Price) -> Decimal:
-        unrounded_max_quantity = self._book_size() * self.config.leverage / self._notional_per_quantity(price)
+        unrounded_max_quantity = (
+            self._book_size() * self.config.leverage / self._notional_per_quantity(price)
+        )
         return self._round_to_increment(unrounded_max_quantity, ROUND_FLOOR)
 
     def _max_openable_quantity(self, price: Price, account: MarginAccount) -> Decimal:
@@ -188,7 +195,9 @@ class CryptoDirectionalStrategy(Strategy):
             self.instrument.make_qty(1),
             price,
         ).as_decimal()
-        openable_quantity = self._round_to_increment(free_balance / margin_per_quantity, ROUND_FLOOR)
+        openable_quantity = self._round_to_increment(
+            free_balance / margin_per_quantity, ROUND_FLOOR
+        )
         return max(openable_quantity, Decimal(0))
 
     def _is_below_min_notional(self, quantity: Decimal, price: Price) -> bool:
@@ -206,7 +215,7 @@ class CryptoDirectionalStrategy(Strategy):
         slippage = self.config.slippage_ticks * self._price_increment()
         slippage_per_notional = slippage / price.as_decimal()
         cost_per_notional = self.config.taker_fee + slippage_per_notional
-        variance = self.volatility.volatility ** 2
+        variance = self.volatility.volatility**2
         return float(cost_per_notional) / (2 * self.config.risk_aversion * variance)
 
     def _book_size(self) -> Decimal:
