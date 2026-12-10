@@ -20,7 +20,14 @@ from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.analyzer import analyze
 from nautilus_bridge.backtest.configs import BacktestComponents
 from nautilus_bridge.backtest.venue import binance_venue_config
+from nautilus_bridge.instruments.derivatives.futures.binance_usdm import (
+    BINANCE_USDM_PRICE_INCREMENTS,
+)
 from nautilus_bridge.instruments.derivatives.futures.binance_usdm import BINANCE_USDM_SESSIONS
+from nautilus_bridge.instruments.price_increments import finest_price_increment
+from nautilus_bridge.instruments.price_increments import price_increment_at
+from nautilus_bridge.instruments.price_increments import price_increments_from
+from nautilus_bridge.instruments.price_increments import with_price_increment
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategy
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategyConfig
 
@@ -53,6 +60,10 @@ def components(
         .set_index("ts_init")[list(BAR_COLUMNS)]
     )
     forecast = alpha_fn(minute_bars)
+    price_increments = BINANCE_USDM_PRICE_INCREMENTS.get(
+        instrument.id,
+        price_increments_from(("1970-01-01 00:00", str(instrument.price_increment))),
+    )
     volatility_fn = load_volatility_model(volatility_model)
     volatility_actor = CryptoVolatilityActor(
         config=CryptoVolatilityActorConfig(
@@ -81,11 +92,15 @@ def components(
             leverage=Decimal(str(leverage)),
             taker_fee=Decimal(str(taker_fee)),
             slippage_ticks=slippage_ticks,
+            price_increments=price_increments,
         ),
     )
 
-    slippage = slippage_ticks * instrument.price_increment.as_double()
-    cost_per_unit = minute_bars["close"] * taker_fee + slippage
+    price_increment = pd.Series(
+        [float(price_increment_at(price_increments, ts)) for ts in minute_bars.index],
+        index=minute_bars.index,
+    )
+    cost_per_unit = minute_bars["close"] * taker_fee + slippage_ticks * price_increment
 
     return BacktestComponents(
         venue=binance_venue_config(
@@ -95,7 +110,7 @@ def components(
             Decimal(str(maker_fee)),
             Decimal(str(taker_fee)),
         ),
-        instrument=instrument,
+        instrument=with_price_increment(instrument, finest_price_increment(price_increments)),
         actors=[volatility_actor, forecast_actor],
         strategy=strategy,
         analyze=lambda result, engine, start, end: analyze(

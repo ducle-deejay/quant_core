@@ -22,6 +22,7 @@ from nautilus_bridge.backtest.sample_split import backtest_period
 from nautilus_bridge.backtest.venue import add_venue
 from nautilus_bridge.data.catalog import catalog_instrument
 from nautilus_bridge.data.catalog import catalog_path
+from nautilus_bridge.instruments.price_increments import require_bar_prices_on_increment
 
 
 BACKTEST_CONFIGS = {
@@ -72,6 +73,8 @@ def run_backtest(
         alpha_fn=alpha_fn,
         **market_params,
     )
+
+    require_bar_prices_on_increment(bars, components.instrument.price_increment)
 
     engine = BacktestEngine(engine_config(catalog_dir, output_dir))
     add_venue(engine, components.venue)

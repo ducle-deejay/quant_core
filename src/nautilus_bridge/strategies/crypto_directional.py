@@ -20,6 +20,8 @@ from nautilus_trader.trading import Strategy
 
 from nautilus_bridge.data.custom_data import ForecastData
 from nautilus_bridge.data.custom_data import VolatilityData
+from nautilus_bridge.instruments.price_increments import PriceIncrements
+from nautilus_bridge.instruments.price_increments import price_increment_at
 from nautilus_bridge.strategies.no_trade_band import next_position
 
 
@@ -36,6 +38,7 @@ class CryptoDirectionalStrategyConfig(StrategyConfig):
         slippage_ticks: int = 0,
         limit_offset_ticks: int = 1,
         order_ttl_minutes: int = 3,
+        price_increments: PriceIncrements | None = None,
         **_kwargs: object,
     ) -> None:
         super().__init__()
@@ -48,6 +51,7 @@ class CryptoDirectionalStrategyConfig(StrategyConfig):
         self.slippage_ticks = slippage_ticks
         self.limit_offset_ticks = limit_offset_ticks
         self.order_ttl_minutes = order_ttl_minutes
+        self.price_increments = price_increments
 
 
 class CryptoDirectionalStrategy(Strategy):
@@ -193,9 +197,14 @@ class CryptoDirectionalStrategy(Strategy):
         notional = quantity * self._notional_per_quantity(price)
         return notional < self.instrument.min_notional.as_decimal()
 
+    def _price_increment(self) -> Decimal:
+        if self.config.price_increments is None:
+            return self.instrument.price_increment.as_decimal()
+        return price_increment_at(self.config.price_increments, self.clock.timestamp_ns())
+
     def _max_deviation(self, price: Price) -> float:
-        tick_size = self.instrument.price_increment.as_decimal()
-        slippage_per_notional = self.config.slippage_ticks * tick_size / price.as_decimal()
+        slippage = self.config.slippage_ticks * self._price_increment()
+        slippage_per_notional = slippage / price.as_decimal()
         cost_per_notional = self.config.taker_fee + slippage_per_notional
         variance = self.volatility.volatility ** 2
         return float(cost_per_notional) / (2 * self.config.risk_aversion * variance)
@@ -214,7 +223,9 @@ class CryptoDirectionalStrategy(Strategy):
         return (quantity / increment).to_integral_value(rounding=rounding) * increment
 
     def _marketable_price(self, side: OrderSide, bar: Bar) -> Price:
-        offset = self.config.limit_offset_ticks * self.instrument.price_increment.as_double()
-        reference = bar.close.as_double()
+        increment = self._price_increment()
+        offset = self.config.limit_offset_ticks * increment
+        reference = bar.close.as_decimal()
         price = reference + offset if side == OrderSide.BUY else reference - offset
-        return self.instrument.make_price(price)
+        on_grid = (price / increment).to_integral_value(rounding=ROUND_HALF_EVEN) * increment
+        return Price(on_grid, self.instrument.price_precision)
