@@ -1,0 +1,152 @@
+#!/bin/sh
+set -eu
+
+[ "$(git rev-parse --abbrev-ref HEAD)" = main ] || exit 0
+export PATH="$HOME/.local/bin:$PATH"
+
+# Reads single keys instead of sourcing .env, whose secrets may hold characters the shell would interpret
+env_value() {
+    sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1 | sed 's/^"\(.*\)"$/\1/'
+}
+PACKAGES=$(env_value PACKAGE_INDEX_DIR)
+DATA_ROOT=$(env_value DATA_ROOT)
+for variable in PACKAGE_INDEX_DIR:"$PACKAGES" DATA_ROOT:"$DATA_ROOT"; do
+    [ -n "${variable#*:}" ] || { echo "release stopped: ${variable%%:*} is not set in .env" >&2; exit 1; }
+done
+PUBLISHED_DATA_ROOT=$DATA_ROOT/published
+
+out=$(mktemp -d)
+trap 'rm -rf "$out" src/nautilus_bridge/build src/methodica/build' EXIT
+
+latest_tag() {
+    git tag --list "$1-v*" --sort=-v:refname | head -n 1
+}
+
+pin() {
+    sed -nE 's/.*"nautilus-trader(\[[^]]*\])?([^"]*)".*/\2/p' | sed 's/^==//'
+}
+
+api_breaks() {
+    awk -F': ' '
+        NF < 3 { print; next }
+        {
+            module = $1
+            sub(/:[0-9]+$/, "", module); sub(/^src\//, "", module); sub(/\.py$/, "", module)
+            sub(/\/__init__$/, "", module); gsub(/\//, ".", module)
+            object = $2
+            change = $3
+            for (i = 4; i <= NF; i++) change = change ": " $i
+            name = (object == "<module>") ? module : module "." object
+            if (change == "Public object was removed") {
+                change = "removed"
+            } else if (change == "Parameter was removed" && match(object, /\(.*\)$/)) {
+                name = module "." substr(object, 1, RSTART - 1)
+                change = "parameter " substr(object, RSTART + 1, RLENGTH - 2) " removed"
+            } else {
+                change = tolower(substr(change, 1, 1)) substr(change, 2)
+            }
+            print name ": " change
+        }'
+}
+
+plan() {
+    package=$1
+    dir=$2
+    tag=$(latest_tag "$package")
+    [ -n "$tag" ] || { echo "$package: no $package-v* tag to release from" >&2; exit 1; }
+    git diff --quiet "$tag" HEAD -- "src/$dir" && return 0
+
+    breaking="$out/$package.breaking"
+    git log --format=%B "$tag..HEAD" -- "src/$dir" | sed -n 's/^BREAKING[ -]CHANGE: //p' >"$breaking"
+    before=$(git show "$tag:src/$dir/pyproject.toml" | pin)
+    after=$(pin <"src/$dir/pyproject.toml")
+    [ "$before" = "$after" ] || echo "nautilus-trader ${before:-unpinned} -> ${after:-unpinned}" >>"$breaking"
+    uvx --from griffe==2.4.1 griffe check "$dir" -s src -a "$tag" --no-color >"$out/$dir.griffe" 2>&1 \
+        || api_breaks <"$out/$dir.griffe" >>"$breaking"
+
+    previous=${tag#"$package-v"}
+    major=${previous%%.*}
+    rest=${previous#*.}
+    minor=${rest%%.*}
+    patch=${rest#*.}
+    if [ -s "$breaking" ] || git log --format=%s "$tag..HEAD" -- "src/$dir" | grep -Eq '^[a-z]+(\([^)]*\))?!: '; then
+        echo "$major.$((minor + 1)).0"
+    else
+        echo "$major.$minor.$((patch + 1))"
+    fi
+}
+
+build() {
+    package=$1
+    dir=$2
+    version=$3
+    variable=SETUPTOOLS_SCM_PRETEND_VERSION_FOR_$(echo "$dir" | tr '[:lower:]' '[:upper:]')
+    env "$variable=$version" uv build --package "$package" --wheel --out-dir "$out" >/dev/null 2>&1
+    wheel="$dir-$version-py3-none-any.whl"
+    [ -e "$out/$wheel" ] || { echo "$package: build did not produce $wheel" >&2; exit 1; }
+    if [ -e "$PACKAGES/$wheel" ]; then
+        echo "$package: $wheel is already published" >&2
+        exit 1
+    fi
+}
+
+released=""
+wheels=""
+for entry in nautilus-bridge:nautilus_bridge methodica:methodica; do
+    package=${entry%%:*}
+    dir=${entry#*:}
+    result=$(plan "$package" "$dir")
+    if [ -z "$result" ]; then
+        wheels="$wheels $PACKAGES/$dir-$(latest_tag "$package" | sed "s/^$package-v//")-py3-none-any.whl"
+        continue
+    fi
+    version=$result
+    previous=$(latest_tag "$package" | sed "s/^$package-v//")
+    echo "$package: $previous -> $version"
+    sed 's/^/  - /' "$out/$package.breaking"
+    build "$package" "$dir" "$version"
+    released="$released $package:$dir:$version"
+    wheels="$wheels $out/$dir-$version-py3-none-any.whl"
+done
+
+[ -n "$released" ] || exit 0
+
+uv venv --quiet --python 3.14 "$out/venv"
+uv pip install --quiet --python "$out/venv/bin/python" $wheels
+cat >"$out/alpha.py" <<'ALPHA'
+import pandas as pd
+
+from nautilus_bridge.alphas.rule_based import get_forecast_from_rules
+
+
+def alpha(bars: pd.DataFrame) -> pd.Series:
+    fast = bars["close"].ewm(span=10, adjust=False, min_periods=10).mean()
+    slow = bars["close"].ewm(span=20, adjust=False, min_periods=20).mean()
+    return get_forecast_from_rules(fast >= slow, fast < slow, None, None)
+ALPHA
+(
+    cd "$out"
+    DATA_ROOT=$PUBLISHED_DATA_ROOT "$out/venv/bin/python" -I -c '
+import methodica
+from nautilus_bridge.backtest.runner import run_backtest
+results, _, _ = run_backtest(
+    instrument_id="VN30F1M.HNX", timeframe="30-MINUTE", start="2025-01-02", end="2025-03-01",
+    book_size="100_000_000 VND", commission="22750 VND", alpha="alpha.py",
+    strategy_id="SMOKE-001", single_contract_sizing=True,
+)
+assert results and results[0].iterations > 0, "smoke backtest processed no data"
+' >"$out/smoke.log" 2>&1
+) || { cat "$out/smoke.log"; echo "release stopped: smoke backtest failed, nothing published" >&2; exit 1; }
+
+tags=""
+for entry in $released; do
+    package=${entry%%:*}
+    rest=${entry#*:}
+    dir=${rest%%:*}
+    version=${rest#*:}
+    cp "$out/$dir-$version-py3-none-any.whl" "$PACKAGES/"
+    git tag -a "$package-v$version" -m "$package-v$version"
+    tags="$tags $package-v$version"
+    echo "$package: published $dir-$version-py3-none-any.whl"
+done
+git push origin $tags || echo "tags not pushed:$tags; push them with: git push origin$tags" >&2
