@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=80", "setuptools-scm>=9"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "methodica"
-version = "0.2.0"
+dynamic = ["version"]
 requires-python = ">=3.14"
 dependencies = [
     "deap>=1.4.4",
@@ -25,3 +25,10 @@ packages = [
     "methodica.core",
     "methodica.core.dsl",
 ]
+
+[tool.setuptools_scm]
+root = "../.."
+tag_regex = "^methodica-v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+
+[tool.setuptools_scm.scm.git]
+describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "methodica-v*"]
