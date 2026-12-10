@@ -64,6 +64,10 @@ Follow this template exactly:
 
 The message is read by people new to the code and by agents tracing history.
 
+## Contributing rules
+
+Follow CONTRIBUTING.md.
+
 ## Subagent handoff preamble
 
 When delegating to a subagent, paste this block at the top of its task prompt:
