@@ -60,6 +60,7 @@ Follow this template exactly:
 - **Type:** `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, or `revert`.
 - **Scope:** one short, stable name for the affected component.
 - **Summary:** imperative present tense and states what the commit does.
+- **Breaking marker:** a commit that changes `src/nautilus_bridge` or `src/methodica` is breaking when a researcher's existing code, run unchanged on the same data, would fail or return different results. A breaking commit puts `!` before the colon and ends with a footer `BREAKING CHANGE: <what changes for researchers>`. Decide from what each changed code path computes, not from the commit type or the size of the diff. When the diff alone cannot settle it, ask the user. When proposing a commit that changes these packages, state the assessment and its reason in one sentence outside the message.
 
 The message is read by people new to the code and by agents tracing history.
 
