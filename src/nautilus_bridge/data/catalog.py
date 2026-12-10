@@ -6,6 +6,11 @@ from pathlib import Path
 from dotenv import find_dotenv
 from dotenv import load_dotenv
 
+from nautilus_trader.model import InstrumentId
+from nautilus_trader.persistence import ParquetDataCatalog
+
+from nautilus_bridge.instruments import SupportedInstrument
+
 
 CATALOG_DIRS = {
     "HNX": "catalog",
@@ -21,3 +26,15 @@ def catalog_path(venue: str = "HNX") -> Path:
     if venue not in CATALOG_DIRS:
         raise ValueError(f"No catalog for venue {venue}")
     return Path(data_root) / CATALOG_DIRS[venue]
+
+
+def catalog_instrument(
+    catalog: ParquetDataCatalog,
+    instrument_id: InstrumentId,
+) -> SupportedInstrument:
+    instruments = catalog.instruments(instrument_ids=[str(instrument_id)])
+    if len(instruments) != 1:
+        raise ValueError(
+            f"Expected one {instrument_id} definition in the catalog, found {len(instruments)}"
+        )
+    return instruments[0]

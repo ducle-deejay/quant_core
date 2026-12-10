@@ -11,9 +11,8 @@ import pandas as pd
 import plotly.graph_objects as go
 from tabulate import tabulate
 
-from nautilus_trader.backtest import BacktestNode
+from nautilus_trader.backtest import BacktestEngine
 from nautilus_trader.backtest import BacktestResult
-from nautilus_trader.config import BacktestRunConfig
 from nautilus_trader.config import TearsheetConfig
 from nautilus_trader.analysis import TearsheetCustomChart
 from nautilus_trader.analysis import TearsheetRunInfoChart
@@ -182,9 +181,10 @@ def render_tearsheet(html: str) -> None:
 
 
 def analyze(
-    results: list[BacktestResult],
-    node: BacktestNode,
-    run_configs: BacktestRunConfig,
+    result: BacktestResult,
+    engine: BacktestEngine,
+    start: pd.Timestamp,
+    end: pd.Timestamp,
     *,
     forecast: pd.Series,
     close: pd.Series,
@@ -195,10 +195,6 @@ def analyze(
     trading_days_per_year: int = TRADING_DAYS_PER_YEAR,
     show_tearsheet: bool = False,
 ) -> None:
-
-    start = pd.Timestamp(run_configs.start, tz="UTC")
-    end = pd.Timestamp(run_configs.end, tz="UTC")
-
     in_period = (close.index >= start.value) & (close.index <= end.value)
     if isinstance(cost_per_unit, pd.Series):
         cost_per_unit = cost_per_unit[in_period]
@@ -206,7 +202,7 @@ def analyze(
         forecast[in_period],
         close[in_period],
         bars_per_day,
-        node.get_engine_cache(run_configs.id).instrument(instrument_id).multiplier.as_double(),
+        engine.cache.instrument(instrument_id).multiplier.as_double(),
         cost_per_unit,
         trading_days_per_year=trading_days_per_year,
     )
@@ -217,13 +213,11 @@ def analyze(
     )
 
     print(f"Period: {period_label(start, end)}")
-    result = results[0]
     render_metrics(ordered_stats(result.stats_returns, result.stats_general, forecast_stats))
 
     if show_tearsheet:
         tearsheet = create_tearsheet(
-            engine=result,
-            node=node,
+            engine=engine,
             output_path=None,
             config=tearsheet_config
         )

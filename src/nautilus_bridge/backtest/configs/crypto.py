@@ -4,15 +4,11 @@ from decimal import Decimal
 
 import pandas as pd
 
-from nautilus_trader.backtest import BacktestNode
-from nautilus_trader.config import BacktestRunConfig
 from nautilus_trader.model import BarType
-from nautilus_trader.model import InstrumentId
+from nautilus_trader.model import CryptoPerpetual
 from nautilus_trader.model import Money
 from nautilus_trader.model import StrategyId
 
-from nautilus_bridge.analyzer.analyzer import analyze
-from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActor
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActorConfig
 from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActor
@@ -20,11 +16,14 @@ from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActorConfig
 from nautilus_bridge.alphas.forecast_runtime import AlphaFn
 from nautilus_bridge.alphas.loader import load_volatility_model
 from nautilus_bridge.alphas.session_resampling import BAR_COLUMNS
+from nautilus_bridge.alphas.session_resampling import bars_per_day
+from nautilus_bridge.analyzer.analyzer import analyze
 from nautilus_bridge.backtest.configs import BacktestComponents
 from nautilus_bridge.backtest.venue import binance_venue_config
 from nautilus_bridge.instruments.derivatives.futures.binance_usdm import BINANCE_USDM_SESSIONS
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategy
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategyConfig
+
 
 SESSIONS = BINANCE_USDM_SESSIONS
 TRADING_DAYS_PER_YEAR = 365
@@ -32,7 +31,7 @@ TRADING_DAYS_PER_YEAR = 365
 
 def components(
     *,
-    instrument_id: InstrumentId,
+    instrument: CryptoPerpetual,
     source_bar_type: BarType,
     source_bars: pd.DataFrame,
     book_size: str,
@@ -75,7 +74,7 @@ def components(
     strategy = CryptoDirectionalStrategy(
         config=CryptoDirectionalStrategyConfig(
             strategy_id=StrategyId(strategy_id),
-            instrument_id=instrument_id,
+            instrument_id=instrument.id,
             bar_type=source_bar_type,
             risk_aversion=risk_aversion,
             book_size=Money.from_str(book_size).as_decimal(),
@@ -84,30 +83,31 @@ def components(
             slippage_ticks=slippage_ticks,
         ),
     )
-    def cost_per_unit(node: BacktestNode, run_config: BacktestRunConfig) -> pd.Series:
-        instrument = node.get_engine_cache(run_config.id).instrument(instrument_id)
-        slippage = slippage_ticks * instrument.price_increment.as_double()
-        return minute_bars["close"] * taker_fee + slippage
+
+    slippage = slippage_ticks * instrument.price_increment.as_double()
+    cost_per_unit = minute_bars["close"] * taker_fee + slippage
 
     return BacktestComponents(
         venue=binance_venue_config(
             book_size,
-            instrument_id,
+            instrument.id,
             Decimal(str(leverage)),
             Decimal(str(maker_fee)),
             Decimal(str(taker_fee)),
         ),
+        instrument=instrument,
         actors=[volatility_actor, forecast_actor],
         strategy=strategy,
-        analyze=lambda results, node, run_config: analyze(
-            results,
-            node,
-            run_config,
+        analyze=lambda result, engine, start, end: analyze(
+            result,
+            engine,
+            start,
+            end,
             forecast=forecast,
             close=minute_bars["close"],
-            instrument_id=instrument_id,
+            instrument_id=instrument.id,
             bars_per_day=bars_per_day("1-MINUTE", SESSIONS),
-            cost_per_unit=cost_per_unit(node, run_config),
+            cost_per_unit=cost_per_unit,
             alpha=alpha,
             trading_days_per_year=TRADING_DAYS_PER_YEAR,
             show_tearsheet=show_tearsheet,
