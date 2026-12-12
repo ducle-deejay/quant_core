@@ -124,6 +124,7 @@ def components(
             bars_per_day=bars_per_day("1-MINUTE", SESSIONS),
             cost_per_unit=cost_per_unit,
             alpha=alpha,
+            horizon_bars=horizon,
             trading_days_per_year=TRADING_DAYS_PER_YEAR,
             show_tearsheet=show_tearsheet,
         ),

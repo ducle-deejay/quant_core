@@ -192,6 +192,7 @@ def analyze(
     bars_per_day: int,
     cost_per_unit: float | pd.Series,
     alpha: str,
+    horizon_bars: int = 1,
     trading_days_per_year: int = TRADING_DAYS_PER_YEAR,
     show_tearsheet: bool = False,
 ) -> None:
@@ -204,6 +205,7 @@ def analyze(
         bars_per_day,
         engine.cache.instrument(instrument_id).multiplier.as_double(),
         cost_per_unit,
+        horizon_bars=horizon_bars,
         trading_days_per_year=trading_days_per_year,
     )
 
