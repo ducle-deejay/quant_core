@@ -10,8 +10,8 @@ from nautilus_trader.model import StrategyId
 from methodica.common.loader import AlphaFn
 from methodica.common.resampling import bars_per_day
 from methodica.common.resampling import resample_by_session
-from nautilus_bridge.actors.forecast import ForecastActor
-from nautilus_bridge.actors.forecast import ForecastActorConfig
+from nautilus_bridge.actors.vn30f1m_forecast import VN30F1MForecastActor
+from nautilus_bridge.actors.vn30f1m_forecast import VN30F1MForecastActorConfig
 from nautilus_bridge.analyzer.analyzer import analyze
 from nautilus_bridge.backtest.configs import BacktestComponents
 from nautilus_bridge.backtest.venue import hnx_venue_config
@@ -39,8 +39,8 @@ def components(
 ) -> BacktestComponents:
     target_bars = resample_by_session(source_bars, timeframe, SESSIONS)
     forecast = alpha_fn(target_bars)
-    actor = ForecastActor(
-        config=ForecastActorConfig(
+    actor = VN30F1MForecastActor(
+        config=VN30F1MForecastActorConfig(
             instrument_id=instrument.id,
             source_bar_type=source_bar_type,
             timeframe=timeframe,

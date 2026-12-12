@@ -23,7 +23,7 @@ from nautilus_bridge.data.trading_days import LOOKBACK_TRADING_DAYS
 from nautilus_bridge.data.trading_days import warmup_start
 
 
-class ForecastActorConfig(DataActorConfig):
+class VN30F1MForecastActorConfig(DataActorConfig):
     def __init__(
         self,
         *,
@@ -42,8 +42,8 @@ class ForecastActorConfig(DataActorConfig):
         self.precomputed_forecast = precomputed_forecast
 
 
-class ForecastActor(DataActor):
-    def __init__(self, config: ForecastActorConfig) -> None:
+class VN30F1MForecastActor(DataActor):
+    def __init__(self, config: VN30F1MForecastActorConfig) -> None:
         super().__init__(config)
         self.resampler = SessionResampler(config.timeframe)
         self.forecast_runtime: ForecastRuntime
