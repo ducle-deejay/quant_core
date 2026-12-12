@@ -8,10 +8,10 @@ dynamic = ["version"]
 requires-python = ">=3.14"
 dependencies = [
     "deap>=1.4.4",
-    "nautilus-bridge~=0.7.0",
     "pandas>=2.3.3",
     "scipy>=1.18.1",
     "sympy>=1.14.0",
+    "tabulate>=0.10.0",
 ]
 
 [tool.setuptools]
@@ -24,6 +24,7 @@ packages = [
     "methodica.common",
     "methodica.core",
     "methodica.core.dsl",
+    "methodica.instruments",
 ]
 
 [tool.setuptools_scm]

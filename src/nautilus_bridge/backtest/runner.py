@@ -11,15 +11,15 @@ from nautilus_trader.model import BarType
 from nautilus_trader.model import InstrumentId
 from nautilus_trader.persistence import ParquetDataCatalog
 
-from nautilus_bridge.alphas.loader import load_alpha
-from nautilus_bridge.alphas.session_resampling import bar_row
-from nautilus_bridge.alphas.session_resampling import bars_frame
+from methodica.common.loader import load_alpha
+from methodica.common.resampling import bars_frame
+from methodica.common.sample_split import backtest_period
 from nautilus_bridge.analyzer.statistics import register_statistics
 from nautilus_bridge.backtest.configs import crypto
 from nautilus_bridge.backtest.configs import vn30f1m
 from nautilus_bridge.backtest.engine import engine_config
-from nautilus_bridge.backtest.sample_split import backtest_period
 from nautilus_bridge.backtest.venue import add_venue
+from nautilus_bridge.data.catalog import bar_row
 from nautilus_bridge.data.catalog import catalog_instrument
 from nautilus_bridge.data.catalog import catalog_path
 from nautilus_bridge.instruments.price_increments import require_bar_prices_on_increment

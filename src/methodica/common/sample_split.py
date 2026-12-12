@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+
 FIT_START = pd.Timestamp("2020-01-01", tz="UTC")
 IS_LOOKBACK = pd.DateOffset(years=2)
 OS_LOOKBACK = pd.DateOffset(months=6)
@@ -39,11 +40,13 @@ def backtest_period(
     window_start, window_end = sample_window(sample)
 
     start_ts, start_source = (
-        (window_start, f"{sample} window start") if start is None
+        (window_start, f"{sample} window start")
+        if start is None
         else (pd.Timestamp(start, tz="UTC"), "given")
     )
     end_ts, end_source = (
-        (window_end, f"{sample} window end") if end is None
+        (window_end, f"{sample} window end")
+        if end is None
         else (pd.Timestamp(end, tz="UTC"), "given")
     )
     # Days without bars would otherwise enter the statistics as zero returns

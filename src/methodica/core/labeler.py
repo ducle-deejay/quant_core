@@ -1,4 +1,4 @@
-from nautilus_bridge.backtest.sample_split import sample_window
+from methodica.common.sample_split import sample_window
 
 
 def forward_return(close, horizon):

@@ -10,16 +10,16 @@ from nautilus_trader.model import Bar
 from nautilus_trader.model import BarType
 from nautilus_trader.model import CustomData
 
+from methodica.common.loader import VolatilityModel
+from methodica.common.resampling import TargetBarRow
+from methodica.instruments.sessions import TradingSessions
 from nautilus_bridge.alphas.forecast_runtime import ForecastRuntime
 from nautilus_bridge.alphas.forecast_runtime import PrecomputedForecast
 from nautilus_bridge.alphas.forecast_runtime import RollingForecast
-from nautilus_bridge.alphas.forecast_runtime import VolatilityModel
-from nautilus_bridge.alphas.session_resampling import TargetBarRow
-from nautilus_bridge.alphas.session_resampling import bar_row
+from nautilus_bridge.data.catalog import bar_row
 from nautilus_bridge.data.custom_data import VolatilityData
 from nautilus_bridge.data.trading_days import LOOKBACK_TRADING_DAYS
 from nautilus_bridge.data.trading_days import warmup_start
-from nautilus_bridge.instruments.sessions import TradingSessions
 
 
 class CryptoVolatilityActorConfig(DataActorConfig):
@@ -42,7 +42,6 @@ class CryptoVolatilityActorConfig(DataActorConfig):
 
 
 class CryptoVolatilityActor(DataActor):
-
     def __init__(self, config: CryptoVolatilityActorConfig) -> None:
         super().__init__(config)
         self.last_ts_init: int | None = None
@@ -71,7 +70,11 @@ class CryptoVolatilityActor(DataActor):
         self.request_bars(self.config.source_bar_type, start=start)
 
     def on_historical_bars(self, bars: Sequence[Bar]) -> None:
-        minute_bars = [row for bar in sorted(bars, key=lambda bar: bar.ts_init) if (row := self._minute_bar(bar))]
+        minute_bars = [
+            row
+            for bar in sorted(bars, key=lambda bar: bar.ts_init)
+            if (row := self._minute_bar(bar))
+        ]
         self.volatility_runtime.warmup(minute_bars)
 
     def on_bar(self, bar: Bar) -> None:

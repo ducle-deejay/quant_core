@@ -1,23 +1,19 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable
 from collections.abc import Iterable
 from datetime import date
 
 import pandas as pd
 
-from nautilus_bridge.alphas.session_resampling import TargetBarRow
-from nautilus_bridge.alphas.session_resampling import target_bars_frame
+from methodica.common.loader import AlphaFn
+from methodica.common.resampling import TargetBarRow
+from methodica.common.resampling import target_bars_frame
 from nautilus_bridge.data.trading_days import VN_TZ
 from nautilus_bridge.data.trading_days import trading_day
 
-AlphaFn = Callable[[pd.DataFrame], pd.Series]
-VolatilityModel = Callable[[pd.DataFrame, int], pd.Series]
-
 
 class PrecomputedForecast:
-
     def __init__(self, forecast: pd.Series) -> None:
         self._forecast = forecast.to_dict()
 
@@ -32,7 +28,6 @@ class PrecomputedForecast:
 
 
 class RollingForecast:
-
     def __init__(self, alpha_fn: AlphaFn, trading_days: int, timezone: str = VN_TZ) -> None:
         self._alpha_fn = alpha_fn
         self._trading_days = trading_days

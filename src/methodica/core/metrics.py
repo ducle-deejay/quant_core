@@ -4,13 +4,14 @@ from statistics import NormalDist
 import numpy as np
 import pandas as pd
 
-from nautilus_bridge.alphas.session_resampling import bars_per_day
-from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics
-from nautilus_bridge.analyzer.statistics import NANOS_PER_YEAR, TRADING_DAYS_PER_YEAR
-
+from methodica.common.resampling import bars_per_day
+from methodica.core.forecast_statistics import TRADING_DAYS_PER_YEAR
+from methodica.core.forecast_statistics import forecast_statistics
 from methodica.core.signal_processor import orthogonalize
 
+
 EULER_MASCHERONI = 0.5772156649015329
+NANOS_PER_YEAR = pd.Timedelta(days=365.25).value
 
 
 def ic(signal, fwd_ret):
@@ -80,7 +81,9 @@ def expected_max_sharpe(sharpes):
         return 0.0
     normal = NormalDist()
     trials = len(sharpes)
-    expected_max_standard_normal = (1 - EULER_MASCHERONI) * normal.inv_cdf(1 - 1 / trials) + EULER_MASCHERONI * normal.inv_cdf(1 - 1 / (trials * math.e))
+    expected_max_standard_normal = (1 - EULER_MASCHERONI) * normal.inv_cdf(
+        1 - 1 / trials
+    ) + EULER_MASCHERONI * normal.inv_cdf(1 - 1 / (trials * math.e))
     return float(np.std(sharpes, ddof=1)) * expected_max_standard_normal
 
 
@@ -90,12 +93,21 @@ def deflated_sharpe(returns, expected_max):
     variance = 1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2
     if not variance > 0:
         return 0.0
-    return NormalDist().cdf((sharpe - expected_max) * math.sqrt(len(returns) - 1) / math.sqrt(variance))
+    return NormalDist().cdf(
+        (sharpe - expected_max) * math.sqrt(len(returns) - 1) / math.sqrt(variance)
+    )
 
 
 def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool=None):
     oriented = (signal * np.sign(ic(signal, fwd_ret))).reindex(close.index)
-    net = forecast_statistics(oriented, close, bars_per_day("1-MINUTE"), multiplier, cost_per_contract, horizon_bars=horizon)
+    net = forecast_statistics(
+        oriented,
+        close,
+        bars_per_day("1-MINUTE"),
+        multiplier,
+        cost_per_contract,
+        horizon_bars=horizon,
+    )
     metrics = {
         "IC": ic(signal, fwd_ret),
         "Rank IC": rank_ic(signal, fwd_ret),
@@ -103,7 +115,9 @@ def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract
         "Directional accuracy": directional_accuracy(signal, fwd_ret),
         "ICIR": ic_ir(signal, fwd_ret),
         "Turnover": turnover(signal),
-        "Net Sharpe": next(value for key, value in net.items() if key.startswith("Sharpe Ratio (IC-based")),
+        "Net Sharpe": next(
+            value for key, value in net.items() if key.startswith("Sharpe Ratio (IC-based")
+        ),
     }
     if pool is not None:
         residual = orthogonalize(signal, pool)

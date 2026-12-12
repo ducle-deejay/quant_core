@@ -4,8 +4,11 @@ import importlib.util
 from collections.abc import Callable
 from pathlib import Path
 
-from nautilus_bridge.alphas.forecast_runtime import AlphaFn
-from nautilus_bridge.alphas.forecast_runtime import VolatilityModel
+import pandas as pd
+
+
+AlphaFn = Callable[[pd.DataFrame], pd.Series]
+VolatilityModel = Callable[[pd.DataFrame, int], pd.Series]
 
 ALPHA_FUNCTION = "alpha"
 VOLATILITY_FUNCTION = "volatility"

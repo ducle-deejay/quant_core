@@ -1,5 +1,6 @@
-from nautilus_trader.model import Money
+def money_amount(money):
+    return float(str(money).split()[0].replace("_", ""))
 
 
 def cost_per_contract(commission, slippage, multiplier):
-    return Money.from_str(commission).as_double() + slippage * multiplier
+    return money_amount(commission) + slippage * multiplier

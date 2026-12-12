@@ -6,9 +6,11 @@ from pathlib import Path
 from dotenv import find_dotenv
 from dotenv import load_dotenv
 
+from nautilus_trader.model import Bar
 from nautilus_trader.model import InstrumentId
 from nautilus_trader.persistence import ParquetDataCatalog
 
+from methodica.common.resampling import BarRow
 from nautilus_bridge.instruments import SupportedInstrument
 
 
@@ -38,3 +40,15 @@ def catalog_instrument(
             f"Expected one {instrument_id} definition in the catalog, found {len(instruments)}"
         )
     return instruments[0]
+
+
+def bar_row(bar: Bar) -> BarRow:
+    return (
+        bar.ts_event,
+        bar.ts_init,
+        bar.open.as_double(),
+        bar.high.as_double(),
+        bar.low.as_double(),
+        bar.close.as_double(),
+        bar.volume.as_double(),
+    )

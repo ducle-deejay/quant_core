@@ -6,15 +6,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nautilus_bridge.alphas.session_resampling import BAR_COLUMNS
-from nautilus_bridge.alphas.session_resampling import SessionResampler
-from nautilus_bridge.alphas.session_resampling import resample_by_session
-from nautilus_bridge.alphas.session_resampling import session_bar_end
-from nautilus_bridge.alphas.loader import load_alpha
+from methodica.common.loader import load_alpha
+from methodica.common.resampling import BAR_COLUMNS
+from methodica.common.resampling import SessionResampler
+from methodica.common.resampling import resample_by_session
+from methodica.common.resampling import session_bar_end
 from nautilus_bridge.alphas.forecast_runtime import PrecomputedForecast
 from nautilus_bridge.alphas.forecast_runtime import RollingForecast
 
-ema_cross = load_alpha(str(Path(__file__).parents[1] / "apps/research/alphas/rule_based/ema_cross.py"))
+
+ema_cross = load_alpha(
+    str(Path(__file__).parents[1] / "apps/research/alphas/rule_based/ema_cross.py")
+)
 
 TZ = "Asia/Ho_Chi_Minh"
 LOOKBACK_DAYS = 10
@@ -90,8 +93,17 @@ def test_session_bar_end_rejects_bars_outside_sessions(ts_init):
 @pytest.mark.parametrize(
     "timeframe",
     [
-        "1-MINUTE", "2-MINUTE", "3-MINUTE", "5-MINUTE", "10-MINUTE", "15-MINUTE", "20-MINUTE",
-        "30-MINUTE", "1-HOUR", "2-HOUR", "4-HOUR",
+        "1-MINUTE",
+        "2-MINUTE",
+        "3-MINUTE",
+        "5-MINUTE",
+        "10-MINUTE",
+        "15-MINUTE",
+        "20-MINUTE",
+        "30-MINUTE",
+        "1-HOUR",
+        "2-HOUR",
+        "4-HOUR",
     ],
 )
 def test_session_resampler_matches_resample_by_session(timeframe):
@@ -114,7 +126,9 @@ def test_session_resampler_matches_resample_by_session(timeframe):
 def test_alpha_value_at_each_target_bar_ignores_later_target_bars():
     target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE")
     full = ema_cross(target_bars)
-    for k in np.random.default_rng(0).integers(LOOKBACK_DAYS * TARGET_BARS_PER_DAY_30M, len(target_bars), 50):
+    for k in np.random.default_rng(0).integers(
+        LOOKBACK_DAYS * TARGET_BARS_PER_DAY_30M, len(target_bars), 50
+    ):
         truncated = ema_cross(target_bars.iloc[: k + 1]).iloc[-1]
         assert truncated == full.iloc[k] or (np.isnan(truncated) and np.isnan(full.iloc[k]))
 

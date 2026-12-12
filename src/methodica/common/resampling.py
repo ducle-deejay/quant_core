@@ -6,13 +6,10 @@ from datetime import time
 import numpy as np
 import pandas as pd
 
-from nautilus_trader.model import Bar
-from nautilus_trader.model import BarAggregation
-from nautilus_trader.model import BarSpecification
+from methodica.instruments.sessions import TradingSessions
+from methodica.instruments.sessions import minute_of_day
+from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 
-from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VN30F1M_SESSIONS
-from nautilus_bridge.instruments.sessions import TradingSessions
-from nautilus_bridge.instruments.sessions import minute_of_day
 
 BAR_COLUMNS = ("open", "high", "low", "close", "volume")
 
@@ -20,18 +17,7 @@ BarRow = tuple[int, int, float, float, float, float, float]
 TargetBarRow = tuple[int, float, float, float, float, float]
 
 MINUTE_NS = 60_000_000_000
-
-
-def bar_row(bar: Bar) -> BarRow:
-    return (
-        bar.ts_event,
-        bar.ts_init,
-        bar.open.as_double(),
-        bar.high.as_double(),
-        bar.low.as_double(),
-        bar.close.as_double(),
-        bar.volume.as_double(),
-    )
+TIMEFRAME_UNITS = {"MINUTE": "min", "HOUR": "h"}
 
 
 def bars_frame(rows: Iterable[BarRow]) -> pd.DataFrame:
@@ -52,7 +38,9 @@ def session_bar_end(
 
 
 def bars_per_day(timeframe: str, sessions: TradingSessions = VN30F1M_SESSIONS) -> int:
-    day_start = pd.Timestamp("2000-01-01", tz=sessions.timezone).value  # Any day: bar ends depend only on the time of day
+    day_start = pd.Timestamp(
+        "2000-01-01", tz=sessions.timezone
+    ).value  # Any day: bar ends depend only on the time of day
     minute_closes = [
         day_start + _time_ns(start) + step * MINUTE_NS
         for start, end in sessions.continuous
@@ -78,8 +66,13 @@ def resample_by_session(
     )
 
 
-class SessionResampler:
+def session_bars(src, timeframe, sessions=VN30F1M_SESSIONS):
+    bars = resample_by_session(src, timeframe, sessions)
+    bars.index = pd.to_datetime(bars.index, unit="ns", utc=True).tz_convert(sessions.timezone)
+    return bars
 
+
+class SessionResampler:
     def __init__(
         self,
         timeframe: str,
@@ -130,10 +123,14 @@ class SessionResampler:
 
     def _load_day(self, ts_init: int) -> None:
         day_start = int(_local_day_start(np.array([ts_init]), self._sessions)[0])
-        next_day = pd.Timestamp(day_start, tz="UTC").tz_convert(self._sessions.timezone) + pd.Timedelta(days=1)
+        next_day = pd.Timestamp(day_start, tz="UTC").tz_convert(
+            self._sessions.timezone
+        ) + pd.Timedelta(days=1)
         self._day_bounds = (day_start, next_day.normalize().value)
 
-        minutes = np.arange(day_start + MINUTE_NS, self._day_bounds[1] + 1, MINUTE_NS, dtype=np.int64)
+        minutes = np.arange(
+            day_start + MINUTE_NS, self._day_bounds[1] + 1, MINUTE_NS, dtype=np.int64
+        )
         day_starts = np.full(minutes.shape, day_start, dtype=np.int64)
         bar_ends = _session_bar_end_or_missing(minutes, day_starts, self._timeframe, self._sessions)
         inside = bar_ends >= 0
@@ -147,10 +144,10 @@ class SessionResampler:
 
 
 def _parse_timeframe(timeframe: str) -> pd.Timedelta:
-    spec = BarSpecification.from_str(f"{timeframe}-LAST")
-    if spec.aggregation not in (BarAggregation.MINUTE, BarAggregation.HOUR):
+    step, _, unit = timeframe.partition("-")
+    if unit not in TIMEFRAME_UNITS or not step.isdigit():
         raise ValueError(f"Session resampling supports MINUTE or HOUR timeframes, got {timeframe}")
-    return pd.Timedelta(spec.timedelta)
+    return pd.Timedelta(int(step), unit=TIMEFRAME_UNITS[unit])
 
 
 def _session_bar_end(
@@ -163,7 +160,9 @@ def _session_bar_end(
 
 
 def _local_day_start(ts_init: np.ndarray, sessions: TradingSessions) -> np.ndarray:
-    local = pd.DatetimeIndex(pd.to_datetime(ts_init - 1, unit="ns", utc=True)).tz_convert(sessions.timezone)
+    local = pd.DatetimeIndex(pd.to_datetime(ts_init - 1, unit="ns", utc=True)).tz_convert(
+        sessions.timezone
+    )
     return local.normalize().tz_convert("UTC").as_unit("ns").asi8
 
 

@@ -9,21 +9,21 @@ from nautilus_trader.model import CryptoPerpetual
 from nautilus_trader.model import Money
 from nautilus_trader.model import StrategyId
 
+from methodica.common.loader import AlphaFn
+from methodica.common.loader import load_volatility_model
+from methodica.common.resampling import BAR_COLUMNS
+from methodica.common.resampling import bars_per_day
+from methodica.instruments.binance_usdm import BINANCE_USDM_SESSIONS
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActor
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActorConfig
 from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActor
 from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActorConfig
-from nautilus_bridge.alphas.forecast_runtime import AlphaFn
-from nautilus_bridge.alphas.loader import load_volatility_model
-from nautilus_bridge.alphas.session_resampling import BAR_COLUMNS
-from nautilus_bridge.alphas.session_resampling import bars_per_day
 from nautilus_bridge.analyzer.analyzer import analyze
 from nautilus_bridge.backtest.configs import BacktestComponents
 from nautilus_bridge.backtest.venue import binance_venue_config
 from nautilus_bridge.instruments.derivatives.futures.binance_usdm import (
     BINANCE_USDM_PRICE_INCREMENTS,
 )
-from nautilus_bridge.instruments.derivatives.futures.binance_usdm import BINANCE_USDM_SESSIONS
 from nautilus_bridge.instruments.price_increments import finest_price_increment
 from nautilus_bridge.instruments.price_increments import price_increment_at
 from nautilus_bridge.instruments.price_increments import price_increments_from

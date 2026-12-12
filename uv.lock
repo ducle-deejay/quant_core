@@ -565,19 +565,19 @@ name = "methodica"
 source = { editable = "src/methodica" }
 dependencies = [
     { name = "deap" },
-    { name = "nautilus-bridge" },
     { name = "pandas" },
     { name = "scipy" },
     { name = "sympy" },
+    { name = "tabulate" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "deap", specifier = ">=1.4.4" },
-    { name = "nautilus-bridge", editable = "src/nautilus_bridge" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "sympy", specifier = ">=1.14.0" },
+    { name = "tabulate", specifier = ">=0.10.0" },
 ]
 
 [[package]]
@@ -675,6 +675,7 @@ name = "nautilus-bridge"
 source = { editable = "src/nautilus_bridge" }
 dependencies = [
     { name = "dnse-sdk-openapi" },
+    { name = "methodica" },
     { name = "msgpack" },
     { name = "nautilus-trader", extra = ["visualization"] },
     { name = "paho-mqtt" },
@@ -689,6 +690,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dnse-sdk-openapi", specifier = ">=2.0.0" },
+    { name = "methodica", editable = "src/methodica" },
     { name = "msgpack", specifier = ">=1.2.1" },
     { name = "nautilus-trader", extras = ["visualization"], specifier = "==2.0.0rc10" },
     { name = "paho-mqtt", specifier = ">=2.1.0" },

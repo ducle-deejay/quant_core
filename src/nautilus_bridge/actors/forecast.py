@@ -11,13 +11,13 @@ from nautilus_trader.model import BarType
 from nautilus_trader.model import CustomData
 from nautilus_trader.model import InstrumentId
 
-from nautilus_bridge.alphas.session_resampling import SessionResampler
-from nautilus_bridge.alphas.session_resampling import TargetBarRow
-from nautilus_bridge.alphas.session_resampling import bar_row
-from nautilus_bridge.alphas.forecast_runtime import AlphaFn
+from methodica.common.loader import AlphaFn
+from methodica.common.resampling import SessionResampler
+from methodica.common.resampling import TargetBarRow
 from nautilus_bridge.alphas.forecast_runtime import ForecastRuntime
 from nautilus_bridge.alphas.forecast_runtime import PrecomputedForecast
 from nautilus_bridge.alphas.forecast_runtime import RollingForecast
+from nautilus_bridge.data.catalog import bar_row
 from nautilus_bridge.data.custom_data import ForecastData
 from nautilus_bridge.data.trading_days import LOOKBACK_TRADING_DAYS
 from nautilus_bridge.data.trading_days import warmup_start
@@ -43,7 +43,6 @@ class ForecastActorConfig(DataActorConfig):
 
 
 class ForecastActor(DataActor):
-
     def __init__(self, config: ForecastActorConfig) -> None:
         super().__init__(config)
         self.resampler = SessionResampler(config.timeframe)

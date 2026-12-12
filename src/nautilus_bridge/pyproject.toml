@@ -9,6 +9,7 @@ requires-python = ">=3.14"
 dependencies = [
     "nautilus-trader[visualization]==2.0.0rc10",
     "dnse-sdk-openapi>=2.0.0",
+    "methodica",
     "paho-mqtt>=2.1.0",
     "pandas>=2.3.3",
     "python-dotenv>=1.2.2",
@@ -18,6 +19,9 @@ dependencies = [
     "websockets>=16.0",
     "msgpack>=1.2.1",
 ]
+
+[project.entry-points."methodica.data_sources"]
+catalog = "nautilus_bridge.data.catalog_source"
 
 [tool.setuptools]
 package-dir = { nautilus_bridge = "." }

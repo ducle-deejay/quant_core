@@ -3,10 +3,14 @@ from functools import partial
 
 from deap import gp
 
-from methodica.alpha_miner.adapter import DEAP_TYPES, Window, deap_name
+from methodica.alpha_miner.adapter import DEAP_TYPES
+from methodica.alpha_miner.adapter import Window
+from methodica.alpha_miner.adapter import deap_name
+from methodica.common.resampling import bars_per_day
 from methodica.core.dsl.features import FEATURES
-from methodica.core.dsl.types import OPERATOR_TYPES, RESULT_TYPE, SERIES
-from nautilus_bridge.alphas.session_resampling import bars_per_day
+from methodica.core.dsl.types import OPERATOR_TYPES
+from methodica.core.dsl.types import RESULT_TYPE
+from methodica.core.dsl.types import SERIES
 
 
 def placeholder_implementation(*args):
@@ -40,7 +44,12 @@ def build_primitive_set(horizon):
     for operator_name, (argument_types, result_type) in OPERATOR_TYPES.items():
         deap_argument_types = [DEAP_TYPES[argument_type] for argument_type in argument_types]
         deap_result_type = DEAP_TYPES[result_type]
-        pset.addPrimitive(placeholder_implementation, deap_argument_types, deap_result_type, name=deap_name(operator_name))
+        pset.addPrimitive(
+            placeholder_implementation,
+            deap_argument_types,
+            deap_result_type,
+            name=deap_name(operator_name),
+        )
 
     random_window = partial(_random_window, window_lengths(horizon))
     pset.addEphemeralConstant("window", random_window, Window)

@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from collections.abc import Iterable
 from datetime import date
-from datetime import time
 from datetime import timedelta
 from decimal import Decimal
 
 import pandas as pd
+
 from nautilus_trader.live.providers import InstrumentProvider
 from nautilus_trader.model import AssetClass
 from nautilus_trader.model import FuturesContract
@@ -20,8 +20,9 @@ from nautilus_trader.model import Quantity
 from nautilus_trader.model import Symbol
 from nautilus_trader.model import Venue
 
+from methodica.instruments.sessions import TradingSessions as TradingSessions
+from methodica.instruments.vn30f1m import VN30F1M_SESSIONS as VN30F1M_SESSIONS
 from nautilus_bridge.instruments.currencies import VND
-from nautilus_bridge.instruments.sessions import TradingSessions
 
 
 VENUE = Venue("HNX")
@@ -45,13 +46,6 @@ CONTRACT_CODE_SUFFIX = "000"
 CONTRACT_YEAR_CODES = "0123456789ABCDEFGHJKLMNPQRSTVW"
 CONTRACT_YEAR_CODE_BASE = 2010
 CONTRACT_MONTH_CODES = "123456789ABC"
-
-
-VN30F1M_SESSIONS = TradingSessions(
-    timezone="Asia/Ho_Chi_Minh",
-    continuous=((time(9, 0), time(11, 30)), (time(13, 0), time(14, 30))),
-    closing_auction=time(14, 45),
-)
 
 
 def build_monthly_futures_contract(
@@ -159,14 +153,19 @@ def vn30f1m_contract(day: date, is_trading_day: Callable[[date], bool]) -> tuple
     A contract stays front month through its expiry day; the next day rolls to the following month.
     """
     if day < KRX_GO_LIVE:
-        raise ValueError(f"VN30 futures codes before {KRX_GO_LIVE} do not use the KRX format: {day}")
+        raise ValueError(
+            f"VN30 futures codes before {KRX_GO_LIVE} do not use the KRX format: {day}"
+        )
     year, month = day.year, day.month
     expiry = vn30f_expiry_date(year, month, is_trading_day)
     if day > expiry:
         year, month = (year + 1, 1) if month == 12 else (year, month + 1)
         expiry = vn30f_expiry_date(year, month, is_trading_day)
     year_code = CONTRACT_YEAR_CODES[(year - CONTRACT_YEAR_CODE_BASE) % len(CONTRACT_YEAR_CODES)]
-    return f"{CONTRACT_CODE_PREFIX}{year_code}{CONTRACT_MONTH_CODES[month - 1]}{CONTRACT_CODE_SUFFIX}", expiry
+    return (
+        f"{CONTRACT_CODE_PREFIX}{year_code}{CONTRACT_MONTH_CODES[month - 1]}{CONTRACT_CODE_SUFFIX}",
+        expiry,
+    )
 
 
 class VN30F1MResolver:

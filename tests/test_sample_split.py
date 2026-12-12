@@ -3,8 +3,8 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from nautilus_bridge.backtest.sample_split import backtest_period
-from nautilus_bridge.backtest.sample_split import sample_window
+from methodica.common.sample_split import backtest_period
+from methodica.common.sample_split import sample_window
 
 
 def test_samples_are_contiguous_and_do_not_overlap() -> None:

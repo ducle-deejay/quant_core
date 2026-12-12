@@ -4,7 +4,8 @@ import math
 
 import pandas as pd
 
-from nautilus_bridge.analyzer.statistics import TRADING_DAYS_PER_YEAR
+
+TRADING_DAYS_PER_YEAR = 252
 
 
 def forecast_statistics(

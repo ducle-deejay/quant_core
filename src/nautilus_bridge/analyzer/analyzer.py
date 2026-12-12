@@ -11,22 +11,23 @@ import pandas as pd
 import plotly.graph_objects as go
 from tabulate import tabulate
 
-from nautilus_trader.backtest import BacktestEngine
-from nautilus_trader.backtest import BacktestResult
-from nautilus_trader.config import TearsheetConfig
 from nautilus_trader.analysis import TearsheetCustomChart
 from nautilus_trader.analysis import TearsheetRunInfoChart
 from nautilus_trader.analysis import TearsheetStatsTableChart
 from nautilus_trader.analysis import create_tearsheet
 from nautilus_trader.analysis import register_tearsheet_chart
 from nautilus_trader.analysis.tearsheet import _render_run_info
+from nautilus_trader.backtest import BacktestEngine
+from nautilus_trader.backtest import BacktestResult
+from nautilus_trader.config import TearsheetConfig
 from nautilus_trader.model import InstrumentId
 
-from nautilus_bridge.analyzer.forecast_statistics import forecast_statistics
+from methodica.common.sample_split import period_label
+from methodica.core.forecast_statistics import forecast_statistics
 from nautilus_bridge.analyzer.statistics import TRADING_DAYS_PER_YEAR
 from nautilus_bridge.analyzer.statistics import HoldingPeriod
 from nautilus_bridge.analyzer.statistics import Turnover
-from nautilus_bridge.backtest.sample_split import period_label
+
 
 STATS_ORDER = [
     "Sharpe Ratio (Realized, 252 days)",
@@ -46,7 +47,12 @@ STATS_ORDER = [
 ]
 ORDERED_STATS_CHART = "ordered_stats"
 RUN_INFO_CHART = "run_info_with_alpha"
-TABLE_STYLE = {"header_font_size": 15, "header_height": 30, "cells_font_size": 14, "cells_height": 26}
+TABLE_STYLE = {
+    "header_font_size": 15,
+    "header_height": 30,
+    "cells_font_size": 14,
+    "cells_height": 26,
+}
 
 
 def ordered_stats(
@@ -129,7 +135,10 @@ def _render_run_info_with_alpha(
         row=row,
         col=col,
         theme_config=theme_config,
-        run_info={"Alpha": alpha_name, **{name: value.replace("_", ",") for name, value in run_info.items()}},
+        run_info={
+            "Alpha": alpha_name,
+            **{name: value.replace("_", ",") for name, value in run_info.items()},
+        },
         account_info={name: f"{Decimal(value):,}" for name, value in account_info.items()},
         **kwargs,
     )
@@ -155,7 +164,9 @@ def tearsheet_charts(forecast_stats: dict[str, float], alpha_name: str) -> list:
         TearsheetStatsTableChart: TearsheetCustomChart(
             chart=ORDERED_STATS_CHART, args={"forecast_stats": forecast_stats}
         ),
-        TearsheetRunInfoChart: TearsheetCustomChart(chart=RUN_INFO_CHART, args={"alpha_name": alpha_name}),
+        TearsheetRunInfoChart: TearsheetCustomChart(
+            chart=RUN_INFO_CHART, args={"alpha_name": alpha_name}
+        ),
     }
     return [custom_charts.get(type(chart), chart) for chart in TearsheetConfig().charts]
 
@@ -218,9 +229,5 @@ def analyze(
     render_metrics(ordered_stats(result.stats_returns, result.stats_general, forecast_stats))
 
     if show_tearsheet:
-        tearsheet = create_tearsheet(
-            engine=engine,
-            output_path=None,
-            config=tearsheet_config
-        )
+        tearsheet = create_tearsheet(engine=engine, output_path=None, config=tearsheet_config)
         render_tearsheet(tearsheet)

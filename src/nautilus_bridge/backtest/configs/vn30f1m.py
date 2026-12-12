@@ -7,11 +7,11 @@ from nautilus_trader.model import Money
 from nautilus_trader.model import PerpetualContract
 from nautilus_trader.model import StrategyId
 
+from methodica.common.loader import AlphaFn
+from methodica.common.resampling import bars_per_day
+from methodica.common.resampling import resample_by_session
 from nautilus_bridge.actors.forecast import ForecastActor
 from nautilus_bridge.actors.forecast import ForecastActorConfig
-from nautilus_bridge.alphas.forecast_runtime import AlphaFn
-from nautilus_bridge.alphas.session_resampling import bars_per_day
-from nautilus_bridge.alphas.session_resampling import resample_by_session
 from nautilus_bridge.analyzer.analyzer import analyze
 from nautilus_bridge.backtest.configs import BacktestComponents
 from nautilus_bridge.backtest.venue import hnx_venue_config
