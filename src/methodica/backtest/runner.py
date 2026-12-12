@@ -6,6 +6,7 @@ from methodica.backtest.sizing import optimal_position
 from methodica.backtest.sizing import target_contracts
 from methodica.common.dataset import load_bars
 from methodica.common.dataset import load_instrument
+from methodica.common.dataset import load_market
 from methodica.common.sample_split import sample_window
 from methodica.core.costs import cost_per_contract
 from methodica.core.costs import money_amount
@@ -51,23 +52,29 @@ def run_backtest(
         raise ValueError(f"sample must be 'IS' or 'OS', got {sample!r}")
 
     instrument = load_instrument(instrument_id)
+    market = load_market(instrument_id)
     multiplier = instrument["multiplier"]
     margin_init = instrument["margin_init"] if margin_init is None else margin_init
     book_size = money_amount(book_size)
-    cost = cost_per_contract(commission, slippage, multiplier)
 
     start, end = sample_window(sample)
-    bars = forecast_bars(load_bars(instrument_id), alphas, timeframe, horizon, volatility_model)
+    bars = forecast_bars(
+        load_bars(instrument_id), alphas, market, timeframe, horizon, volatility_model
+    )
     bars = bars[bars.index < end]
     test = bars.index >= start
 
     position = optimal_position(bars.refined_forecast, bars.vol, risk_aversion)
-    contracts = target_contracts(position, bars.close, book_size, multiplier, margin_init)
+    contracts = target_contracts(
+        position, bars.close, book_size, multiplier, margin_init, instrument["size_increment"]
+    )
     contracts = trade_only_in_window(contracts, test)
+    cost = cost_per_contract(commission, slippage, multiplier, market, bars.close)
     pnl = pnl_frame(contracts, bars.close, multiplier, cost)
     results = bars.assign(position=position).join(pnl)[test]
+    test_cost = cost[test] if isinstance(cost, pd.Series) else cost
     performance = performance_statistics(
-        results, "refined_forecast", book_size, timeframe, horizon, multiplier, cost
+        results, "refined_forecast", book_size, timeframe, horizon, multiplier, test_cost, market
     )
 
     return results, performance

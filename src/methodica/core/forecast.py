@@ -45,9 +45,9 @@ def apply_forecast(signals, standardization, weights, predicted_volatility):
     )
 
 
-def forecast_bars(src, alphas, timeframe, horizon, volatility_model):
-    bars = session_bars(src, timeframe)
-    signals = aligned_signals(alphas, src, bars.index)
+def forecast_bars(src, alphas, market, timeframe, horizon, volatility_model):
+    bars = session_bars(src, timeframe, market.sessions)
+    signals = aligned_signals(alphas, src, bars.index, market.sessions)
     standardization, weights = fit_forecast(
         signals, forward_return(bars.close, horizon), fit_mask(bars.index, horizon)
     )

@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 
 from methodica.common.resampling import bars_per_day
-from methodica.core.forecast_statistics import TRADING_DAYS_PER_YEAR
 from methodica.core.forecast_statistics import forecast_statistics
 from methodica.core.metrics import turnover
 
@@ -52,7 +51,7 @@ def win_rate(realized_pnls):
 
 
 def performance_statistics(
-    results, forecast_col, book_size, timeframe, horizon, multiplier, cost_per_contract
+    results, forecast_col, book_size, timeframe, horizon, multiplier, cost_per_contract, market
 ):
     equity = (book_size + results.net_pnl.fillna(0).cumsum()).tz_convert("UTC")
     days = pd.date_range(
@@ -67,11 +66,11 @@ def performance_statistics(
         .pct_change()
         .fillna(0)
     )
-    trading_days = TRADING_DAYS_PER_YEAR
+    trading_days = market.trading_days_per_year
     stats_forecast = forecast_statistics(
         results[forecast_col],
         results.close,
-        bars_per_day(timeframe),
+        bars_per_day(timeframe, market.sessions),
         multiplier,
         cost_per_contract,
         horizon_bars=horizon,
@@ -88,7 +87,7 @@ def performance_statistics(
         f"Returns Volatility ({trading_days} days)": returns_volatility(
             daily_returns, trading_days
         ),
-        "Turnover (round trips per day)": turnover(results.contracts),
+        "Turnover (round trips per day)": turnover(results.contracts, trading_days),
         "Win Rate": win_rate(realized_pnls),
         "Max Drawdown": max_drawdown(daily_returns),
     }

@@ -5,9 +5,9 @@ import numpy as np
 import pandas as pd
 
 from methodica.common.resampling import bars_per_day
-from methodica.core.forecast_statistics import TRADING_DAYS_PER_YEAR
 from methodica.core.forecast_statistics import forecast_statistics
 from methodica.core.signal_processor import orthogonalize
+from methodica.instruments.vn30f1m import VN30F1M_MARKET
 
 
 EULER_MASCHERONI = 0.5772156649015329
@@ -44,13 +44,13 @@ def pool_corr(signal, pool):
     return pool.corrwith(signal)
 
 
-def turnover(position):
+def turnover(position, trading_days_per_year=VN30F1M_MARKET.trading_days_per_year):
     traded = position.diff().fillna(position).abs().sum()
     ts = position.index.asi8
     dt = np.diff(ts, append=ts[-1])
     avg_abs_position = (position.abs() * dt).sum() / dt.sum()
     years = dt.sum() / NANOS_PER_YEAR
-    return traded / 2 / avg_abs_position / years / TRADING_DAYS_PER_YEAR
+    return traded / 2 / avg_abs_position / years / trading_days_per_year
 
 
 def residual_tstat(signal, fwd_ret, horizon, pool):
@@ -98,15 +98,18 @@ def deflated_sharpe(returns, expected_max):
     )
 
 
-def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool=None):
+def alpha_metrics(
+    signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool=None, market=VN30F1M_MARKET
+):
     oriented = (signal * np.sign(ic(signal, fwd_ret))).reindex(close.index)
     net = forecast_statistics(
         oriented,
         close,
-        bars_per_day("1-MINUTE"),
+        bars_per_day("1-MINUTE", market.sessions),
         multiplier,
         cost_per_contract,
         horizon_bars=horizon,
+        trading_days_per_year=market.trading_days_per_year,
     )
     metrics = {
         "IC": ic(signal, fwd_ret),
@@ -114,7 +117,7 @@ def alpha_metrics(signal, fwd_ret, close, horizon, multiplier, cost_per_contract
         "t-stat": ic_tstat(signal, fwd_ret, horizon),
         "Directional accuracy": directional_accuracy(signal, fwd_ret),
         "ICIR": ic_ir(signal, fwd_ret),
-        "Turnover": turnover(signal),
+        "Turnover": turnover(signal, market.trading_days_per_year),
         "Net Sharpe": next(
             value for key, value in net.items() if key.startswith("Sharpe Ratio (IC-based")
         ),

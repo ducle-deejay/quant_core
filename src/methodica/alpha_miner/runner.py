@@ -15,6 +15,7 @@ from methodica.alpha_miner.screener import cluster_performance
 from methodica.alpha_miner.screener import sampled_signals
 from methodica.alpha_miner.search_space import build_primitive_set
 from methodica.common.dataset import load_bars
+from methodica.common.dataset import load_market
 from methodica.common.logs import log_to
 from methodica.common.resampling import session_bars
 from methodica.common.run_record import run_config
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 def load_fit_data(instrument_id, horizon):
-    bars = session_bars(load_bars(instrument_id), "1-MINUTE")
+    bars = session_bars(load_bars(instrument_id), "1-MINUTE", load_market(instrument_id).sessions)
     in_fit, fwd_ret = fit_target(bars, horizon)
     logger.info(
         "data_loaded sample=fit instrument=%s start=%s end=%s bars=%d horizon_bars=%d",
@@ -115,7 +116,7 @@ def run_alpha_miner(
             fwd_ret=fwd_ret,
             horizon=horizon,
             max_correlation=max_correlation,
-            pset=build_primitive_set(horizon),
+            pset=build_primitive_set(horizon, load_market(instrument_id).sessions),
             population_size=population_size,
             generations=generations,
             max_depth=max_depth,

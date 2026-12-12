@@ -8,6 +8,7 @@ import pandas as pd
 from methodica.alpha_miner.pool import bonferroni_threshold
 from methodica.alpha_miner.pool import fit_signal
 from methodica.common.dataset import load_instrument
+from methodica.common.dataset import load_market
 from methodica.core.costs import cost_per_contract
 from methodica.core.dsl.rewriter import negate
 from methodica.core.metrics import alpha_metrics
@@ -85,7 +86,8 @@ def cluster_performance(
     clusters, bars, in_fit, fwd_ret, horizon, instrument_id, commission, slippage
 ):
     multiplier = load_instrument(instrument_id)["multiplier"]
-    cost = cost_per_contract(commission, slippage, multiplier)
+    market = load_market(instrument_id)
+    cost = cost_per_contract(commission, slippage, multiplier, market, bars.close)
     signals = pd.DataFrame(
         {cluster: fit_signal(alpha, bars, in_fit) for cluster, alpha in clusters.items()}
     )
@@ -100,6 +102,7 @@ def cluster_performance(
             multiplier,
             cost,
             None if others.empty else others,
+            market,
         )
         performance = {
             name: value if isinstance(value, str) else float(value)
