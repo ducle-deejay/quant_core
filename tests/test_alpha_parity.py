@@ -1,23 +1,21 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
 
-from methodica.common.loader import load_alpha
 from methodica.common.resampling import BAR_COLUMNS
 from methodica.common.resampling import SessionResampler
 from methodica.common.resampling import resample_by_session
 from methodica.common.resampling import session_bar_end
+from methodica.core.signal_processor import compute_signal
 from nautilus_bridge.alphas.forecast_runtime import PrecomputedForecast
 from nautilus_bridge.alphas.forecast_runtime import RollingForecast
 
 
-ema_cross = load_alpha(
-    str(Path(__file__).parents[1] / "apps/research/alphas/rule_based/ema_cross.py")
-)
+def sma_cross(bars: pd.DataFrame) -> pd.Series:
+    return compute_signal("ts_mean(close, 10) - ts_mean(close, 20)", bars)
+
 
 TZ = "Asia/Ho_Chi_Minh"
 LOOKBACK_DAYS = 10
@@ -125,18 +123,18 @@ def test_session_resampler_matches_resample_by_session(timeframe):
 
 def test_alpha_value_at_each_target_bar_ignores_later_target_bars():
     target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE")
-    full = ema_cross(target_bars)
+    full = sma_cross(target_bars)
     for k in np.random.default_rng(0).integers(
         LOOKBACK_DAYS * TARGET_BARS_PER_DAY_30M, len(target_bars), 50
     ):
-        truncated = ema_cross(target_bars.iloc[: k + 1]).iloc[-1]
+        truncated = sma_cross(target_bars.iloc[: k + 1]).iloc[-1]
         assert truncated == full.iloc[k] or (np.isnan(truncated) and np.isnan(full.iloc[k]))
 
 
 def test_rolling_forecast_matches_precomputed_forecast():
     target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE")
-    precomputed = PrecomputedForecast(ema_cross(target_bars))
-    rolling = RollingForecast(ema_cross, LOOKBACK_DAYS)
+    precomputed = PrecomputedForecast(sma_cross(target_bars))
+    rolling = RollingForecast(sma_cross, LOOKBACK_DAYS)
 
     compared = 0
     for target_bar in target_bars.itertuples(name=None):
@@ -144,6 +142,6 @@ def test_rolling_forecast_matches_precomputed_forecast():
         actual = rolling.update(target_bar)
         if actual is None or expected is None:
             continue
-        assert actual == expected, f"bar_end={target_bar[0]}"
+        assert actual == pytest.approx(expected, rel=1e-9), f"bar_end={target_bar[0]}"
         compared += 1
     assert compared == len(target_bars) - (LOOKBACK_DAYS - 1) * TARGET_BARS_PER_DAY_30M

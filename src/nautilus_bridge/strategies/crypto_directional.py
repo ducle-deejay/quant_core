@@ -18,6 +18,7 @@ from nautilus_trader.model import Price
 from nautilus_trader.model import TimeInForce
 from nautilus_trader.trading import Strategy
 
+from methodica.backtest.sizing import optimal_position
 from nautilus_bridge.data.custom_data import ForecastData
 from nautilus_bridge.data.custom_data import VolatilityData
 from nautilus_bridge.instruments.price_increments import PriceIncrements
@@ -106,7 +107,9 @@ class CryptoDirectionalStrategy(Strategy):
         current_position = self._quantity_to_position(current_quantity, price)
         target_position = next_position(
             current_position,
-            self.forecast.forecast,
+            optimal_position(
+                self.forecast.forecast, self.volatility.volatility, self.config.risk_aversion
+            ),
             self._max_deviation(price),
         )
         unclipped_quantity = self._position_to_quantity(target_position, price)

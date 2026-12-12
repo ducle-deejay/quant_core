@@ -15,7 +15,9 @@ from nautilus_trader.model import Price
 from nautilus_trader.model import TimeInForce
 from nautilus_trader.trading import Strategy
 
+from methodica.backtest.sizing import optimal_position
 from nautilus_bridge.data.custom_data import ForecastData
+from nautilus_bridge.data.custom_data import VolatilityData
 
 
 class DirectionalStrategyConfig(StrategyConfig):
@@ -24,8 +26,10 @@ class DirectionalStrategyConfig(StrategyConfig):
         *,
         instrument_id: InstrumentId,
         bar_type: BarType,
+        risk_aversion: float,
         single_contract_sizing: bool = False,
-        book_size: Decimal | None = None,  # Fixed capital to size on; None sizes on the account's total balance
+        book_size: Decimal
+        | None = None,  # Fixed capital to size on; None sizes on the account's total balance
         limit_offset_ticks: int = 1,
         order_ttl_minutes: int = 3,
         **_kwargs: object,
@@ -33,6 +37,7 @@ class DirectionalStrategyConfig(StrategyConfig):
         super().__init__()
         self.instrument_id = instrument_id
         self.bar_type = bar_type
+        self.risk_aversion = risk_aversion
         self.single_contract_sizing = single_contract_sizing
         self.book_size = book_size
         self.limit_offset_ticks = limit_offset_ticks
@@ -40,37 +45,43 @@ class DirectionalStrategyConfig(StrategyConfig):
 
 
 class DirectionalStrategy(Strategy):
-
     def __init__(self, config: DirectionalStrategyConfig) -> None:
         super().__init__(config)
         self.instrument = None
-        self.last_forecast: float | None = None
+        self.forecast: ForecastData | None = None
+        self.volatility: VolatilityData | None = None
         self.target_contracts = 0
         self.margin_account: MarginAccount | None = None
 
     def on_start(self) -> None:
         self.instrument = self.cache.instrument(self.config.instrument_id)
         self.subscribe_data(ForecastData.TYPE)
+        self.subscribe_data(VolatilityData.TYPE)
 
-    def on_data(self, forecast_data: CustomData) -> None:
-        forecast = forecast_data.data.forecast
-        # Only a new alpha decision changes the target; repeated values are ignored
-        if forecast == self.last_forecast:
+    def on_data(self, data: CustomData) -> None:
+        if isinstance(data.data, VolatilityData):
+            self.volatility = data.data
+        else:
+            self.forecast = data.data
+
+        if self.forecast is None or self.volatility is None:
             return
-        self.last_forecast = forecast
-
+        if self.forecast.ts_event != self.volatility.ts_event:
+            return
         if self.instrument is None:
             return
+        position = optimal_position(
+            self.forecast.forecast, self.volatility.volatility, self.config.risk_aversion
+        )
 
         bar = self.cache.bar(self.config.bar_type.standard())
         if bar is None:
             return
 
         if self.config.single_contract_sizing:
-            # Sizing for debugging: forecast +-1 maps to +-1 contract, independent of the book
-            self.target_contracts = int(Decimal(str(forecast)))
+            self.target_contracts = (position > 0) - (position < 0)
         else:
-            self.target_contracts = self._forecast_to_contracts(forecast, bar.close)
+            self.target_contracts = self._position_to_contracts(position, bar.close)
         target_contracts = self.target_contracts
         current_contracts = int(self.portfolio.net_position(self.config.instrument_id))
         if target_contracts == current_contracts:
@@ -78,8 +89,7 @@ class DirectionalStrategy(Strategy):
 
         # (a) Same-direction increase, e.g. 2 -> 3
         is_increasing_position = (
-            target_contracts > current_contracts >= 0
-            or target_contracts < current_contracts <= 0
+            target_contracts > current_contracts >= 0 or target_contracts < current_contracts <= 0
         )
         if is_increasing_position:
             qty_to_target = abs(target_contracts) - abs(current_contracts)
@@ -133,16 +143,19 @@ class DirectionalStrategy(Strategy):
         )
         self.submit_order(order)
 
-    def _forecast_to_contracts(self, forecast: float, price: Price) -> int:
+    def _position_to_contracts(self, position: float, price: Price) -> int:
         # Size on total (not free), so the result does not shrink with the held position
         if self.config.book_size is not None:
             total = self.config.book_size
         else:
             account = self.portfolio.account(self.config.instrument_id.venue)
             total = account.balance_total(self.instrument.settlement_currency).as_decimal()
-        margin_per_contract = self._initial_margin_per_contract(price, self._margin_account())
-        # int() truncates toward zero, so |contracts| never exceeds what total can margin
-        return int(Decimal(str(forecast)) * total / margin_per_contract)
+        notional_per_contract = price.as_decimal() * self.instrument.multiplier.as_decimal()
+        max_contracts = int(
+            total / self._initial_margin_per_contract(price, self._margin_account())
+        )
+        contracts = int(Decimal(str(position)) * total / notional_per_contract)
+        return max(-max_contracts, min(contracts, max_contracts))
 
     def _max_openable_contracts(self, price: Price, account: MarginAccount) -> int:
         # Nautilus defines free = total - locked, the amount available for new orders
@@ -176,5 +189,5 @@ class DirectionalStrategy(Strategy):
     def on_stop(self) -> None:
         # Clear the target first so on_position_closed does not reopen
         self.target_contracts = 0
-        self.last_forecast = None
+        self.forecast = None
         self.close_all_positions(self.config.instrument_id)

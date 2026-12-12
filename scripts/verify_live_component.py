@@ -43,6 +43,7 @@ from nautilus_bridge.live.live import CATALOG_PATH
 from nautilus_bridge.live.live import CLIENT_NAME
 from nautilus_bridge.live.live import ENTRADE_ACCOUNT
 from nautilus_bridge.live.live import INSTRUMENT_ID
+from nautilus_bridge.live.live import RISK_AVERSION
 from nautilus_bridge.live.live import ROOT
 from nautilus_bridge.live.live import STRATEGY_ID
 from nautilus_bridge.live.live import TARGET_BAR_TYPE
@@ -50,6 +51,7 @@ from nautilus_bridge.live.live import TRADER_ID
 from nautilus_bridge.live.runner import run_node
 from nautilus_bridge.strategies.directional import DirectionalStrategy
 from nautilus_bridge.strategies.directional import DirectionalStrategyConfig
+
 
 NAME = "QUANTCORE-VERIFY"
 LOG_DIRECTORY = ROOT / "data" / "logs" / "verify"
@@ -97,6 +99,7 @@ def add_directional_strategy(node: LiveNode) -> None:
                 strategy_id=STRATEGY_ID,
                 instrument_id=INSTRUMENT_ID,
                 bar_type=TARGET_BAR_TYPE,
+                risk_aversion=RISK_AVERSION,
                 manage_gtd_expiry=True,
                 external_order_instrument_ids=[INSTRUMENT_ID],
             ),

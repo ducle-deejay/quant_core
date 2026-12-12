@@ -9,11 +9,11 @@ from nautilus_trader.model import CryptoPerpetual
 from nautilus_trader.model import Money
 from nautilus_trader.model import StrategyId
 
-from methodica.common.loader import AlphaFn
 from methodica.common.loader import load_volatility_model
 from methodica.common.resampling import BAR_COLUMNS
 from methodica.common.resampling import bars_per_day
-from methodica.instruments.binance_usdm import BINANCE_USDM_SESSIONS
+from methodica.core.forecast import forecast_bars
+from methodica.instruments.binance_usdm import BINANCE_USDM_MARKET
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActor
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActorConfig
 from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActor
@@ -32,8 +32,8 @@ from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrat
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategyConfig
 
 
-SESSIONS = BINANCE_USDM_SESSIONS
-TRADING_DAYS_PER_YEAR = 365
+MARKET = BINANCE_USDM_MARKET
+SESSIONS = MARKET.sessions
 
 
 def components(
@@ -43,8 +43,7 @@ def components(
     source_bars: pd.DataFrame,
     book_size: str,
     strategy_id: str,
-    alpha: str,
-    alpha_fn: AlphaFn,
+    alphas: dict[str, str],
     volatility_model: str,
     horizon: int,
     risk_aversion: float,
@@ -59,26 +58,36 @@ def components(
         .drop_duplicates("ts_init")
         .set_index("ts_init")[list(BAR_COLUMNS)]
     )
-    forecast = alpha_fn(minute_bars)
+    volatility_fn = load_volatility_model(volatility_model)
+    bars = forecast_bars(
+        source_bars,
+        alphas,
+        MARKET,
+        "1-MINUTE",
+        horizon,
+        lambda bars, timeframe, horizon: volatility_fn(bars, horizon),
+    )
+    volatility = bars.vol
+    forecast = bars.refined_forecast.set_axis(bars.index.asi8)
+
     price_increments = BINANCE_USDM_PRICE_INCREMENTS.get(
         instrument.id,
         price_increments_from(("1970-01-01 00:00", str(instrument.price_increment))),
     )
-    volatility_fn = load_volatility_model(volatility_model)
     volatility_actor = CryptoVolatilityActor(
         config=CryptoVolatilityActorConfig(
             source_bar_type=source_bar_type,
             sessions=SESSIONS,
             horizon=horizon,
             volatility_model=volatility_fn,
-            precomputed_volatility=volatility_fn(minute_bars, horizon),
+            precomputed_volatility=volatility.set_axis(bars.index.asi8),
         ),
     )
     forecast_actor = CryptoForecastActor(
         config=CryptoForecastActorConfig(
             source_bar_type=source_bar_type,
             sessions=SESSIONS,
-            alpha_fn=alpha_fn,
+            alpha_fn=None,
             precomputed_forecast=forecast,
         ),
     )
@@ -123,9 +132,9 @@ def components(
             instrument_id=instrument.id,
             bars_per_day=bars_per_day("1-MINUTE", SESSIONS),
             cost_per_unit=cost_per_unit,
-            alpha=alpha,
+            alpha=", ".join(alphas),
             horizon_bars=horizon,
-            trading_days_per_year=TRADING_DAYS_PER_YEAR,
+            trading_days_per_year=MARKET.trading_days_per_year,
             show_tearsheet=show_tearsheet,
         ),
     )

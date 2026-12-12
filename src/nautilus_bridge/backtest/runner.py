@@ -11,7 +11,6 @@ from nautilus_trader.model import BarType
 from nautilus_trader.model import InstrumentId
 from nautilus_trader.persistence import ParquetDataCatalog
 
-from methodica.common.loader import load_alpha
 from methodica.common.resampling import bars_frame
 from methodica.common.sample_split import backtest_period
 from nautilus_bridge.analyzer.statistics import register_statistics
@@ -37,7 +36,7 @@ def run_backtest(
     start: str | None = None,
     end: str | None = None,
     book_size: str,
-    alpha: str,
+    alphas: dict[str, str],
     strategy_id: str,
     output_dir: str | None = None,
     sample: str = "IS",
@@ -51,7 +50,6 @@ def run_backtest(
     catalog_dir = str(catalog_path(venue))
     catalog = ParquetDataCatalog(catalog_dir)
     source_bar_type = BarType.from_str(f"{instrument_id}-1-MINUTE-LAST-EXTERNAL")
-    alpha_fn = load_alpha(alpha)
 
     bars = catalog.query_bars([str(source_bar_type)])
     source_bars = bars_frame(bar_row(bar) for bar in bars)
@@ -69,8 +67,7 @@ def run_backtest(
         source_bars=source_bars,
         book_size=book_size,
         strategy_id=strategy_id,
-        alpha=alpha,
-        alpha_fn=alpha_fn,
+        alphas=alphas,
         **market_params,
     )
 

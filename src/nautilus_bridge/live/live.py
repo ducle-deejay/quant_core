@@ -43,9 +43,10 @@ from nautilus_bridge.adapters.entrade.config import DnseDataClientConfig
 from nautilus_bridge.adapters.entrade.config import EntradeExecClientConfig
 from nautilus_bridge.adapters.entrade.factories import DnseLiveDataClientFactory
 from nautilus_bridge.adapters.entrade.factories import EntradeLiveExecClientFactory
-from nautilus_bridge.strategies.directional import DirectionalStrategy
 from nautilus_bridge.live.runner import run_node
+from nautilus_bridge.strategies.directional import DirectionalStrategy
 from nautilus_bridge.strategies.directional import DirectionalStrategyConfig
+
 
 ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT / ".env", override=True)
@@ -64,6 +65,7 @@ TARGET_BAR_TYPE = BarType.from_str(
     f"{INSTRUMENT_ID}-{TIME_FRAME}-MINUTE-LAST-INTERNAL@1-MINUTE-EXTERNAL"
 )
 STRATEGY_ID = StrategyId("VN30F1M-V1")
+RISK_AVERSION = 2.36
 
 
 def build_node() -> LiveNode:
@@ -145,6 +147,7 @@ def build_node() -> LiveNode:
                 strategy_id=STRATEGY_ID,
                 instrument_id=INSTRUMENT_ID,
                 bar_type=TARGET_BAR_TYPE,
+                risk_aversion=RISK_AVERSION,
                 manage_gtd_expiry=True,
                 external_order_instrument_ids=[INSTRUMENT_ID],
             ),
