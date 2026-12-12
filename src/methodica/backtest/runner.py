@@ -2,20 +2,14 @@ import numpy as np
 import pandas as pd
 
 from methodica.backtest.analyzer import performance_statistics
-from methodica.backtest.forecast import combination_weights
-from methodica.backtest.forecast import refine_forecast
 from methodica.backtest.sizing import optimal_position
 from methodica.backtest.sizing import target_contracts
 from methodica.common.dataset import load_bars
 from methodica.common.dataset import load_instrument
-from methodica.common.resampling import session_bars
 from methodica.common.sample_split import sample_window
-from methodica.common.signals import aligned_signals
 from methodica.core.costs import cost_per_contract
 from methodica.core.costs import money_amount
-from methodica.core.labeler import fit_mask
-from methodica.core.labeler import forward_return
-from methodica.core.signal_processor import standardize
+from methodica.core.forecast import forecast_bars
 
 
 def pnl_frame(contracts, close, multiplier, cost_per_contract):
@@ -62,32 +56,16 @@ def run_backtest(
     book_size = money_amount(book_size)
     cost = cost_per_contract(commission, slippage, multiplier)
 
-    src = load_bars(instrument_id)
-    bars = session_bars(src, timeframe)
-
     start, end = sample_window(sample)
-    signals = aligned_signals(alphas, src, bars.index)
-    fwd_ret = forward_return(bars.close, horizon)
-    train = fit_mask(bars.index, horizon)
-    standardized_signals = standardize(signals, train)
-    weights = combination_weights(standardized_signals, fwd_ret, train)
-
-    vol = volatility_model(bars, timeframe, horizon)
-    in_window = bars.index < end
-    bars, signals, vol = bars[in_window], signals[in_window], vol[in_window]
-    standardized_signals = standardized_signals[in_window]
+    bars = forecast_bars(load_bars(instrument_id), alphas, timeframe, horizon, volatility_model)
+    bars = bars[bars.index < end]
     test = bars.index >= start
 
-    refined_forecast = refine_forecast(standardized_signals, weights, vol)
-    position = optimal_position(refined_forecast, vol, risk_aversion)
+    position = optimal_position(bars.refined_forecast, bars.vol, risk_aversion)
     contracts = target_contracts(position, bars.close, book_size, multiplier, margin_init)
     contracts = trade_only_in_window(contracts, test)
     pnl = pnl_frame(contracts, bars.close, multiplier, cost)
-    results = (
-        bars.join(signals)
-        .assign(vol=vol, refined_forecast=refined_forecast, position=position)
-        .join(pnl)[test]
-    )
+    results = bars.assign(position=position).join(pnl)[test]
     performance = performance_statistics(
         results, "refined_forecast", book_size, timeframe, horizon, multiplier, cost
     )

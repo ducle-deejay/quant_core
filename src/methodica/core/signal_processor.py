@@ -3,6 +3,7 @@ import numpy as np
 from methodica.core.dsl import compute
 from methodica.core.dsl.rewriter import simplify
 
+
 RESIDUAL_TOLERANCE = 1e-8
 
 
@@ -11,13 +12,23 @@ def compute_signal(expression, minute_bars):
         return compute(simplify(expression), minute_bars).replace([np.inf, -np.inf], np.nan)
 
 
-def standardize(signal, in_fit, clip=3, winsor_quantile=0.01):
+def standardization_params(signal, in_fit, clip=3, winsor_quantile=0.01):
     lower, upper = signal[in_fit].quantile([winsor_quantile, 1 - winsor_quantile])
-    winsorized = signal.clip(lower, upper)
-    mean, std = winsorized[in_fit].mean(), winsorized[in_fit].std()
+    winsorized = signal[in_fit].clip(lower, upper)
+    return lower, upper, winsorized.mean(), winsorized.std(), clip
+
+
+def apply_standardization(signal, params):
+    lower, upper, mean, std, clip = params
     if not std > 0:
         return signal * np.nan
-    return ((winsorized - mean) / std).clip(-clip, clip)
+    return ((signal.clip(lower, upper) - mean) / std).clip(-clip, clip)
+
+
+def standardize(signal, in_fit, clip=3, winsor_quantile=0.01):
+    return apply_standardization(
+        signal, standardization_params(signal, in_fit, clip, winsor_quantile)
+    )
 
 
 def orthogonalize(signal, pool):

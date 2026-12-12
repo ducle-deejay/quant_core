@@ -1,10 +1,10 @@
 import numpy as np
 
-from methodica.backtest.forecast import BPS
+from methodica.core.forecast import BPS
 
 
 def optimal_position(refined_forecast, predicted_volatility, risk_aversion):
-    return (refined_forecast / BPS) / (2 * risk_aversion * predicted_volatility ** 2)
+    return (refined_forecast / BPS) / (2 * risk_aversion * predicted_volatility**2)
 
 
 def target_contracts(position, close, book_size, multiplier, margin_init):
