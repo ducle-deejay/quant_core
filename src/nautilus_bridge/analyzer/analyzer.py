@@ -29,22 +29,25 @@ from nautilus_bridge.analyzer.statistics import HoldingPeriod
 from nautilus_bridge.analyzer.statistics import Turnover
 
 
-STATS_ORDER = [
-    "Sharpe Ratio (Realized, 252 days)",
-    "Sortino Ratio (252 days)",
-    "Average (Return)",
-    "Returns Volatility (252 days)",
-    Turnover.NAME,
-    HoldingPeriod.NAME,
-    "Profit Factor",
-    "Average Win (Return)",
-    "Average Loss (Return)",
-    "Tail Ratio",
-    "Returns Skewness",
-    "Returns Kurtosis",
-    "Long Ratio",
-    "Risk Return Ratio",
-]
+def stats_order(trading_days_per_year: int = TRADING_DAYS_PER_YEAR) -> list[str]:
+    return [
+        f"Sharpe Ratio (Realized, {trading_days_per_year} days)",
+        f"Sortino Ratio ({trading_days_per_year} days)",
+        "Average (Return)",
+        f"Returns Volatility ({trading_days_per_year} days)",
+        Turnover.NAME,
+        HoldingPeriod.NAME,
+        "Profit Factor",
+        "Average Win (Return)",
+        "Average Loss (Return)",
+        "Tail Ratio",
+        "Returns Skewness",
+        "Returns Kurtosis",
+        "Long Ratio",
+        "Risk Return Ratio",
+    ]
+
+
 ORDERED_STATS_CHART = "ordered_stats"
 RUN_INFO_CHART = "run_info_with_alpha"
 TABLE_STYLE = {
@@ -59,18 +62,23 @@ def ordered_stats(
     stats_returns: dict[str, Any],
     stats_general: dict[str, Any],
     forecast_stats: dict[str, float],
+    trading_days_per_year: int = TRADING_DAYS_PER_YEAR,
 ) -> dict[str, Any]:
-    """Statistics in STATS_ORDER with forecast_stats after the realized Sharpe, then any others."""
+    """Statistics in stats_order with forecast_stats after the realized Sharpe, then any others."""
     stats = {**stats_returns, **stats_general, **forecast_stats}
-    if "Sharpe Ratio (252 days)" in stats:
-        stats[STATS_ORDER[0]] = stats.pop("Sharpe Ratio (252 days)")
-    order = [STATS_ORDER[0], *forecast_stats, *STATS_ORDER[1:]]
+    order = stats_order(trading_days_per_year)
+    sharpe = f"Sharpe Ratio ({trading_days_per_year} days)"
+    if sharpe in stats:
+        stats[order[0]] = stats.pop(sharpe)
+    order = [order[0], *forecast_stats, *order[1:]]
     ordered = {name: stats.pop(name) for name in order if name in stats}
     return {**ordered, **stats}
 
 
-def render_metrics(stats: dict[str, Any]) -> None:
-    missing = [name for name in STATS_ORDER if name not in stats]
+def render_metrics(
+    stats: dict[str, Any], trading_days_per_year: int = TRADING_DAYS_PER_YEAR
+) -> None:
+    missing = [name for name in stats_order(trading_days_per_year) if name not in stats]
     if missing:
         print(f"Statistics missing from this result: {', '.join(missing)}")
     print(
@@ -91,9 +99,10 @@ def _render_ordered_stats_table(
     stats_general: dict[str, Any],
     theme_config: dict[str, Any],
     forecast_stats: dict[str, float],
+    trading_days_per_year: int,
     **_kwargs: Any,
 ) -> None:
-    stats = ordered_stats(stats_returns, stats_general, forecast_stats)
+    stats = ordered_stats(stats_returns, stats_general, forecast_stats, trading_days_per_year)
     colors = theme_config["colors"]
     row_colors = [
         colors["table_row_even"] if i % 2 == 0 else colors["table_row_odd"]
@@ -159,10 +168,13 @@ register_tearsheet_chart(
 )
 
 
-def tearsheet_charts(forecast_stats: dict[str, float], alpha_name: str) -> list:
+def tearsheet_charts(
+    forecast_stats: dict[str, float], alpha_name: str, trading_days_per_year: int
+) -> list:
     custom_charts = {
         TearsheetStatsTableChart: TearsheetCustomChart(
-            chart=ORDERED_STATS_CHART, args={"forecast_stats": forecast_stats}
+            chart=ORDERED_STATS_CHART,
+            args={"forecast_stats": forecast_stats, "trading_days_per_year": trading_days_per_year},
         ),
         TearsheetRunInfoChart: TearsheetCustomChart(
             chart=RUN_INFO_CHART, args={"alpha_name": alpha_name}
@@ -222,11 +234,14 @@ def analyze(
 
     tearsheet_config = TearsheetConfig(
         theme="nautilus_dark",
-        charts=tearsheet_charts(forecast_stats, Path(alpha).stem),
+        charts=tearsheet_charts(forecast_stats, Path(alpha).stem, trading_days_per_year),
     )
 
     print(f"Period: {period_label(start, end)}")
-    render_metrics(ordered_stats(result.stats_returns, result.stats_general, forecast_stats))
+    stats = ordered_stats(
+        result.stats_returns, result.stats_general, forecast_stats, trading_days_per_year
+    )
+    render_metrics(stats, trading_days_per_year)
 
     if show_tearsheet:
         tearsheet = create_tearsheet(engine=engine, output_path=None, config=tearsheet_config)

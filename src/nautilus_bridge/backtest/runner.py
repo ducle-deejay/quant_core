@@ -11,6 +11,7 @@ from nautilus_trader.model import BarType
 from nautilus_trader.model import InstrumentId
 from nautilus_trader.persistence import ParquetDataCatalog
 
+from methodica.common.dataset import load_market
 from methodica.common.resampling import bars_frame
 from methodica.common.sample_split import backtest_period
 from nautilus_bridge.analyzer.statistics import register_statistics
@@ -76,7 +77,8 @@ def run_backtest(
     engine = BacktestEngine(engine_config(catalog_dir, output_dir))
     add_venue(engine, components.venue)
     engine.add_instrument(components.instrument)
-    register_statistics(engine.portfolio, start_run, end_run)
+    trading_days_per_year = load_market(str(instrument_id)).trading_days_per_year
+    register_statistics(engine.portfolio, start_run, end_run, trading_days_per_year)
     engine.add_data(bars)
     for actor in components.actors:
         engine.add_actor(actor)
