@@ -8,7 +8,6 @@ import pandas as pd
 
 from methodica.instruments.sessions import TradingSessions
 from methodica.instruments.sessions import minute_of_day
-from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 
 
 BAR_COLUMNS = ("open", "high", "low", "close", "volume")
@@ -32,12 +31,12 @@ def target_bars_frame(rows: Iterable[TargetBarRow]) -> pd.DataFrame:
 def session_bar_end(
     ts_init: np.ndarray,
     timeframe: str,
-    sessions: TradingSessions = VN30F1M_SESSIONS,
+    sessions: TradingSessions,
 ) -> np.ndarray:
     return _session_bar_end(ts_init, _parse_timeframe(timeframe), sessions)
 
 
-def bars_per_day(timeframe: str, sessions: TradingSessions = VN30F1M_SESSIONS) -> int:
+def bars_per_day(timeframe: str, sessions: TradingSessions) -> int:
     day_start = pd.Timestamp(
         "2000-01-01", tz=sessions.timezone
     ).value  # Any day: bar ends depend only on the time of day
@@ -54,7 +53,7 @@ def bars_per_day(timeframe: str, sessions: TradingSessions = VN30F1M_SESSIONS) -
 def resample_by_session(
     bars: pd.DataFrame,
     timeframe: str,
-    sessions: TradingSessions = VN30F1M_SESSIONS,
+    sessions: TradingSessions,
 ) -> pd.DataFrame:
     bars = bars.sort_values("ts_init", kind="stable")
     bar_end = pd.Index(
@@ -66,7 +65,7 @@ def resample_by_session(
     )
 
 
-def session_bars(src, timeframe, sessions=VN30F1M_SESSIONS):
+def session_bars(src, timeframe, sessions):
     bars = resample_by_session(src, timeframe, sessions)
     bars.index = pd.to_datetime(bars.index, unit="ns", utc=True).tz_convert(sessions.timezone)
     return bars
@@ -76,7 +75,7 @@ class SessionResampler:
     def __init__(
         self,
         timeframe: str,
-        sessions: TradingSessions = VN30F1M_SESSIONS,
+        sessions: TradingSessions,
     ) -> None:
         self._timeframe = _parse_timeframe(timeframe)
         self._sessions = sessions

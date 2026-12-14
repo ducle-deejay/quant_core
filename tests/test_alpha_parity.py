@@ -9,6 +9,7 @@ from methodica.common.resampling import SessionResampler
 from methodica.common.resampling import resample_by_session
 from methodica.common.resampling import session_bar_end
 from methodica.core.signal_processor import compute_signal
+from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 from nautilus_bridge.alphas.forecast_runtime import PrecomputedForecast
 from nautilus_bridge.alphas.forecast_runtime import RollingForecast
 
@@ -78,6 +79,7 @@ def test_session_bar_end_anchors_target_bars_at_session_open(ts_init, timeframe,
     bar_end = session_bar_end(
         np.array([_local_ns(f"2026-01-05 {ts_init}")]),
         timeframe,
+        VN30F1M_SESSIONS,
     )
     assert bar_end[0] == _local_ns(f"2026-01-05 {expected}")
 
@@ -85,7 +87,7 @@ def test_session_bar_end_anchors_target_bars_at_session_open(ts_init, timeframe,
 @pytest.mark.parametrize("ts_init", ["09:00", "12:00", "14:31", "15:00"])
 def test_session_bar_end_rejects_bars_outside_sessions(ts_init):
     with pytest.raises(ValueError):
-        session_bar_end(np.array([_local_ns(f"2026-01-05 {ts_init}")]), "30-MINUTE")
+        session_bar_end(np.array([_local_ns(f"2026-01-05 {ts_init}")]), "30-MINUTE", VN30F1M_SESSIONS)
 
 
 @pytest.mark.parametrize(
@@ -109,20 +111,20 @@ def test_session_resampler_matches_resample_by_session(timeframe):
     drop = {f"{days[0]} 09:30", f"{days[0]} 10:12", f"{days[1]} 11:30", f"{days[2]} 14:30"}
     bars = _minute_bars(days, drop)
 
-    resampler = SessionResampler(timeframe)
+    resampler = SessionResampler(timeframe, VN30F1M_SESSIONS)
     streamed = [
         target_bar
         for row in bars.reset_index().itertuples(index=False, name=None)
         for target_bar in resampler.update(row)
     ]
-    expected = resample_by_session(bars, timeframe)
+    expected = resample_by_session(bars, timeframe, VN30F1M_SESSIONS)
 
     assert [row[0] for row in streamed] == expected.index.tolist()
     assert np.allclose([row[1:] for row in streamed], expected.to_numpy())
 
 
 def test_alpha_value_at_each_target_bar_ignores_later_target_bars():
-    target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE")
+    target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE", VN30F1M_SESSIONS)
     full = sma_cross(target_bars)
     for k in np.random.default_rng(0).integers(
         LOOKBACK_DAYS * TARGET_BARS_PER_DAY_30M, len(target_bars), 50
@@ -132,7 +134,7 @@ def test_alpha_value_at_each_target_bar_ignores_later_target_bars():
 
 
 def test_rolling_forecast_matches_precomputed_forecast():
-    target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE")
+    target_bars = resample_by_session(_minute_bars(_trading_days(40)), "30-MINUTE", VN30F1M_SESSIONS)
     precomputed = PrecomputedForecast(sma_cross(target_bars))
     rolling = RollingForecast(sma_cross, LOOKBACK_DAYS)
 

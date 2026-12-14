@@ -11,14 +11,13 @@ from methodica.core.dsl.features import FEATURES
 from methodica.core.dsl.types import OPERATOR_TYPES
 from methodica.core.dsl.types import RESULT_TYPE
 from methodica.core.dsl.types import SERIES
-from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 
 
 def placeholder_implementation(*args):
     raise NotImplementedError("primitive set trees are not compiled")
 
 
-def window_lengths(horizon, sessions=VN30F1M_SESSIONS):
+def window_lengths(horizon, sessions):
     shortest = max(1, horizon // 2)
     longest_needed = bars_per_day("1-MINUTE", sessions)
 
@@ -34,7 +33,7 @@ def _random_window(lengths):
     return random.choice(lengths)
 
 
-def build_primitive_set(horizon, sessions=VN30F1M_SESSIONS):
+def build_primitive_set(horizon, sessions):
     input_types = [DEAP_TYPES[SERIES] for _ in FEATURES]
     output_type = DEAP_TYPES[RESULT_TYPE]
     pset = gp.PrimitiveSetTyped("alpha", input_types, output_type)

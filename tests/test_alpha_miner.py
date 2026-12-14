@@ -14,6 +14,7 @@ from methodica.alpha_miner.algorithms import evaluate, evolve
 from methodica.alpha_miner.pool import bonferroni_threshold, update_pool
 from methodica.alpha_miner.screener import screen_alphas
 from methodica.alpha_miner.search_space import build_primitive_set
+from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 from methodica.core.dsl import compute
 from methodica.core.dsl.validator import validate
 from methodica.core.dsl.rewriter import dedup_key, negate
@@ -49,7 +50,7 @@ def abs_ic(bars):
 
 @pytest.fixture
 def pset():
-    return build_primitive_set(horizon=10)
+    return build_primitive_set(horizon=10, sessions=VN30F1M_SESSIONS)
 
 
 def test_evolve_is_reproducible_with_same_seed(bars, pset):
@@ -76,6 +77,7 @@ import numpy as np
 import pandas as pd
 from methodica.alpha_miner.algorithms import evolve
 from methodica.alpha_miner.search_space import build_primitive_set
+from methodica.instruments.vn30f1m import VN30F1M_SESSIONS
 from methodica.core.dsl import compute
 
 rng = np.random.default_rng(0)
@@ -88,7 +90,7 @@ def fitness(alpha):
         value = compute(alpha, bars).corr(fwd_ret)
     return abs(value)
 
-print(sorted(evolve(fitness, build_primitive_set(horizon=10), population_size=30, generations=3).items()))
+print(sorted(evolve(fitness, build_primitive_set(horizon=10, sessions=VN30F1M_SESSIONS), population_size=30, generations=3).items()))
 """
 
 

@@ -7,7 +7,6 @@ import pandas as pd
 from methodica.common.resampling import bars_per_day
 from methodica.core.forecast_statistics import forecast_statistics
 from methodica.core.signal_processor import orthogonalize
-from methodica.instruments.vn30f1m import VN30F1M_MARKET
 
 
 EULER_MASCHERONI = 0.5772156649015329
@@ -44,7 +43,7 @@ def pool_corr(signal, pool):
     return pool.corrwith(signal)
 
 
-def turnover(position, trading_days_per_year=VN30F1M_MARKET.trading_days_per_year):
+def turnover(position, trading_days_per_year):
     traded = position.diff().fillna(position).abs().sum()
     ts = position.index.asi8
     dt = np.diff(ts, append=ts[-1])
@@ -99,7 +98,7 @@ def deflated_sharpe(returns, expected_max):
 
 
 def alpha_metrics(
-    signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool=None, market=VN30F1M_MARKET
+    signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool, market
 ):
     oriented = (signal * np.sign(ic(signal, fwd_ret))).reindex(close.index)
     net = forecast_statistics(

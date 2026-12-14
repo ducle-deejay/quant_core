@@ -20,6 +20,7 @@ from nautilus_bridge.data.catalog import bar_row
 from nautilus_bridge.data.custom_data import VolatilityData
 from nautilus_bridge.data.trading_days import LOOKBACK_TRADING_DAYS
 from nautilus_bridge.data.trading_days import warmup_start
+from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VN30F1M_SESSIONS
 
 
 class VN30F1MVolatilityActorConfig(DataActorConfig):
@@ -44,7 +45,7 @@ class VN30F1MVolatilityActorConfig(DataActorConfig):
 class VN30F1MVolatilityActor(DataActor):
     def __init__(self, config: VN30F1MVolatilityActorConfig) -> None:
         super().__init__(config)
-        self.resampler = SessionResampler(config.timeframe)
+        self.resampler = SessionResampler(config.timeframe, VN30F1M_SESSIONS)
         self.volatility_runtime: ForecastRuntime
         if config.precomputed_volatility is not None:
             self.volatility_runtime = PrecomputedForecast(config.precomputed_volatility)

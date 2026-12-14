@@ -4,8 +4,6 @@ import math
 
 import pandas as pd
 
-from methodica.instruments.vn30f1m import VN30F1M_MARKET
-
 
 def forecast_statistics(
     forecast: pd.Series,
@@ -14,7 +12,8 @@ def forecast_statistics(
     multiplier: float,
     commission_per_contract: float | pd.Series,
     horizon_bars: int = 1,  # Bars a position is held before the next forecast can change it
-    trading_days_per_year: int = VN30F1M_MARKET.trading_days_per_year,
+    *,
+    trading_days_per_year: int,
 ) -> dict[str, float]:
     forward_change = close.shift(-horizon_bars) - close
     ic = forecast.corr(forward_change / close)
