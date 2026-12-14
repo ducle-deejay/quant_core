@@ -17,7 +17,7 @@ done
 PUBLISHED_DATA_ROOT=$DATA_ROOT/published
 
 out=$(mktemp -d)
-trap 'rm -rf "$out" src/nautilus_bridge/build src/methodica/build' EXIT
+trap 'rm -rf "$out" src/nautilus_bridge/build src/methodica/build src/market_data/build' EXIT
 
 latest_tag() {
     git tag --list "$1-v*" --sort=-v:refname | head -n 1
@@ -114,31 +114,15 @@ done
 [ -n "$released" ] || exit 0
 
 uv venv --quiet --python 3.14 "$out/venv"
-uv pip install --quiet --python "$out/venv/bin/python" $wheels
-cat >"$out/alpha.py" <<'ALPHA'
-import pandas as pd
-
-from nautilus_bridge.alphas.rule_based import get_forecast_from_rules
-
-
-def alpha(bars: pd.DataFrame) -> pd.Series:
-    fast = bars["close"].ewm(span=10, adjust=False, min_periods=10).mean()
-    slow = bars["close"].ewm(span=20, adjust=False, min_periods=20).mean()
-    return get_forecast_from_rules(fast >= slow, fast < slow, None, None)
-ALPHA
-(
-    cd "$out"
-    DATA_ROOT=$PUBLISHED_DATA_ROOT "$out/venv/bin/python" -I -c '
-import methodica
-from nautilus_bridge.backtest.runner import run_backtest
-results, _, _ = run_backtest(
-    instrument_id="VN30F1M.HNX", timeframe="30-MINUTE", start="2025-01-02", end="2025-03-01",
-    book_size="100_000_000 VND", commission="22750 VND", alpha="alpha.py",
-    strategy_id="SMOKE-001", single_contract_sizing=True,
-)
-assert results and results[0].iterations > 0, "smoke backtest processed no data"
-' >"$out/smoke.log" 2>&1
-) || { cat "$out/smoke.log"; echo "release stopped: smoke backtest failed, nothing published" >&2; exit 1; }
+uv pip install --quiet --no-sources --python "$out/venv/bin/python" $wheels ./src/market_data pytest
+mkdir -p "$out/data"
+DATA_ROOT="$out/data" "$out/venv/bin/python" -I -m pytest tests -m "not integration" -q -p no:cacheprovider >"$out/smoke.log" 2>&1 \
+    || { cat "$out/smoke.log"; echo "release stopped: tests failed on the built wheels, nothing published" >&2; exit 1; }
+DATA_ROOT=$PUBLISHED_DATA_ROOT "$out/venv/bin/python" -I -c '
+from methodica.common.dataset import load_bars
+assert len(load_bars("VN30F1M.HNX")) > 0, "no published VN30F1M bars"
+' >>"$out/smoke.log" 2>&1 \
+    || { cat "$out/smoke.log"; echo "release stopped: published data could not be read, nothing published" >&2; exit 1; }
 
 tags=""
 for entry in $released; do
