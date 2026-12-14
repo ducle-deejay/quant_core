@@ -9,7 +9,6 @@ from methodica.alpha_miner.pool import bonferroni_threshold
 from methodica.alpha_miner.pool import fit_signal
 from methodica.common.dataset import load_instrument
 from methodica.common.dataset import load_market
-from methodica.core.costs import cost_per_contract
 from methodica.core.dsl.rewriter import negate
 from methodica.core.metrics import alpha_metrics
 
@@ -83,11 +82,12 @@ def accepted_clusters(test_statistics, kept_signals, max_correlation):
 
 
 def cluster_performance(
-    clusters, bars, in_fit, fwd_ret, horizon, instrument_id, commission, slippage
+    clusters, bars, in_fit, fwd_ret, horizon, instrument_id, market_params
 ):
-    multiplier = load_instrument(instrument_id)["multiplier"]
+    instrument = load_instrument(instrument_id)
+    multiplier = instrument["multiplier"]
     market = load_market(instrument_id)
-    cost = cost_per_contract(commission, slippage, multiplier, market, bars.close)
+    cost, _ = market.trading_costs(instrument, bars.close, **market_params)
     signals = pd.DataFrame(
         {cluster: fit_signal(alpha, bars, in_fit) for cluster, alpha in clusters.items()}
     )

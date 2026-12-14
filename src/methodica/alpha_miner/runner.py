@@ -86,8 +86,6 @@ def mine(pool, run_data, pairs, random_seed):
 def run_alpha_miner(
     *,
     instrument_id,
-    commission,
-    slippage=0.0,
     horizon=10,
     seeds=(),
     max_correlation=0.7,
@@ -100,10 +98,13 @@ def run_alpha_miner(
     elite_size=2,
     log_level="INFO",
     output_dir=None,
+    **market_params,
 ):
     parameters = {
-        name: value for name, value in locals().items() if name not in ("log_level", "output_dir")
-    }
+        name: value
+        for name, value in locals().items()
+        if name not in ("log_level", "output_dir", "market_params")
+    } | market_params
     run_id = f"{datetime.now():%Y%m%dT%H%M%S}"
     run_dir = None if output_dir is None else Path(output_dir) / run_id
     with log_to(log_level, None if run_dir is None else run_dir / "miner.log"):
@@ -126,7 +127,7 @@ def run_alpha_miner(
         test_statistics, kept_signals = mine(pool, run_data, pairs, random_seed)
         clusters = accepted_clusters(test_statistics, kept_signals, max_correlation)
         result = cluster_performance(
-            clusters, bars, in_fit, fwd_ret, horizon, instrument_id, commission, slippage
+            clusters, bars, in_fit, fwd_ret, horizon, instrument_id, market_params
         )
         save_json(run_dir, "result.json", result)
         logger.info("mining_finished accepted=%d output=%s", len(result), run_dir)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
 
 from methodica.instruments.sessions import TradingSessions
 
@@ -10,4 +10,5 @@ from methodica.instruments.sessions import TradingSessions
 class MarketDefinition:
     sessions: TradingSessions
     trading_days_per_year: int
-    fee_basis: Literal["contract", "notional"]
+    # (instrument, close, **market_params) -> (cost_per_contract, margin_init)
+    trading_costs: Callable

@@ -17,7 +17,7 @@ alphas = {
     "volume_momentum_5m": "ts_delta(close, 50) / ewm_std(ts_delta(close, 5), 100) * ts_mean(volume, 5) / ts_mean(volume, 300)",
     "price_volume_30m": "ts_corr(ts_delta(close, 30), ts_mean(volume, 30), 600)",
 }
-slippage = 0.1
+slippage_ticks = 1
 
 run_alpha_evaluator(
     instrument_id=instrument_id,
@@ -25,5 +25,5 @@ run_alpha_evaluator(
     commission=commission,
     horizon=horizon,
     pool=alphas,
-    slippage=slippage
+    slippage_ticks=slippage_ticks,
 )

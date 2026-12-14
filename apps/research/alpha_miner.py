@@ -4,7 +4,7 @@ from methodica.alpha_miner.runner import run_alpha_miner
 
 instrument_id = "VN30F1M.HNX"
 commission = "22750 VND"
-slippage = 0.1
+slippage_ticks = 1
 horizon = 10
 seeds = (
     "(ewma(close, 50) - ewma(close, 100)) / ewm_std(ts_delta(close, 5), 100)",
@@ -32,7 +32,7 @@ if __name__ == "__main__":
     run_alpha_miner(
         instrument_id=instrument_id,
         commission=commission,
-        slippage=slippage,
+        slippage_ticks=slippage_ticks,
         horizon=horizon,
         seeds=seeds,
         max_correlation=max_correlation,
