@@ -19,10 +19,10 @@ from nautilus_trader.model import TimeInForce
 from nautilus_trader.trading import Strategy
 
 from methodica.backtest.sizing import optimal_position
+from methodica.instruments.price_increments import PriceIncrements
+from methodica.instruments.price_increments import price_increment_at
 from nautilus_bridge.data.custom_data import ForecastData
 from nautilus_bridge.data.custom_data import VolatilityData
-from nautilus_bridge.instruments.price_increments import PriceIncrements
-from nautilus_bridge.instruments.price_increments import price_increment_at
 from nautilus_bridge.strategies.no_trade_band import next_position
 
 

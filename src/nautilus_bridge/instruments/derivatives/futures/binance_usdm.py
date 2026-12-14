@@ -4,8 +4,8 @@ from nautilus_trader.model import InstrumentId
 from nautilus_trader.model import Symbol
 from nautilus_trader.model import Venue
 
-from nautilus_bridge.instruments.price_increments import PriceIncrements
-from nautilus_bridge.instruments.price_increments import price_increments_from
+from methodica.instruments.price_increments import PriceIncrements
+from methodica.instruments.price_increments import price_increments_from
 
 
 VENUE = Venue("BINANCE")

@@ -14,6 +14,9 @@ from methodica.common.resampling import BAR_COLUMNS
 from methodica.common.resampling import bars_per_day
 from methodica.core.forecast import forecast_bars
 from methodica.instruments.binance_usdm import BINANCE_USDM_MARKET
+from methodica.instruments.price_increments import finest_price_increment
+from methodica.instruments.price_increments import price_increment_at
+from methodica.instruments.price_increments import price_increments_from
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActor
 from nautilus_bridge.actors.crypto_forecast import CryptoForecastActorConfig
 from nautilus_bridge.actors.crypto_volatility import CryptoVolatilityActor
@@ -24,9 +27,6 @@ from nautilus_bridge.backtest.venue import binance_venue_config
 from nautilus_bridge.instruments.derivatives.futures.binance_usdm import (
     BINANCE_USDM_PRICE_INCREMENTS,
 )
-from nautilus_bridge.instruments.price_increments import finest_price_increment
-from nautilus_bridge.instruments.price_increments import price_increment_at
-from nautilus_bridge.instruments.price_increments import price_increments_from
 from nautilus_bridge.instruments.price_increments import with_price_increment
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategy
 from nautilus_bridge.strategies.crypto_directional import CryptoDirectionalStrategyConfig
