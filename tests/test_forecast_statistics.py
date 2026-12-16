@@ -14,7 +14,12 @@ def test_ic_pairs_forecast_with_the_return_after_it(horizon_bars: int) -> None:
     backward_return = close / close.shift(horizon_bars) - 1
 
     ic_name = f"IC (Pearson, {horizon_bars} bar)"
-    contract = {"bars_per_day": 9, "multiplier": 100_000, "commission_per_contract": 22_750, "trading_days_per_year": 252}
+    contract = {
+        "bars_per_day": 9,
+        "multiplier": 100_000,
+        "commission_per_contract": 22_750,
+        "trading_days_per_year": 252,
+    }
     forward_ic = forecast_statistics(forward_return, close, **contract, horizon_bars=horizon_bars)[
         ic_name
     ]
@@ -24,3 +29,24 @@ def test_ic_pairs_forecast_with_the_return_after_it(horizon_bars: int) -> None:
 
     assert forward_ic == pytest.approx(1.0)
     assert abs(backward_ic) < 0.5
+
+
+@pytest.mark.parametrize("horizon_bars", [1, 5, 20])
+def test_cost_accrues_on_every_bar_of_the_bet(horizon_bars: int) -> None:
+    rng = np.random.default_rng(7)
+    close = pd.Series(1000 + rng.normal(size=5000).cumsum())
+    forecast = pd.Series(rng.normal(size=5000))
+    contract = {"bars_per_day": 9, "multiplier": 1, "trading_days_per_year": 252}
+    sharpe_name = "Sharpe Ratio (IC-based, 252 days)"
+
+    gross = forecast_statistics(
+        forecast, close, **contract, commission_per_contract=0.0, horizon_bars=horizon_bars
+    )[sharpe_name]
+    net = forecast_statistics(
+        forecast, close, **contract, commission_per_contract=1.0, horizon_bars=horizon_bars
+    )[sharpe_name]
+
+    pnl_std = (forecast * (close.shift(-horizon_bars) - close)).std()
+    bets_per_year = 252 * 9 / horizon_bars
+    expected_drag = horizon_bars * forecast.diff().abs().mean() / pnl_std * np.sqrt(bets_per_year)
+    assert gross - net == pytest.approx(expected_drag, rel=0.01)
