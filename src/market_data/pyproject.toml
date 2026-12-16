@@ -19,10 +19,7 @@ dependencies = [
     "websockets>=16.0",
 ]
 
-[tool.setuptools]
-package-dir = { market_data = "." }
-packages = [
-    "market_data",
-    "market_data.sources",
-    "market_data.sources.dnse",
-]
+[tool.setuptools.packages.find]
+where = [".."]
+include = ["market_data*"]
+exclude = ["market_data.tests*"]
