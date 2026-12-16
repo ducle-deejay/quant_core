@@ -48,7 +48,7 @@ from market_data.notify import send_alert
 from market_data.sources import ETLStageError
 from market_data.sources.hnx.extract import extract_day as extract_exchange_day
 from market_data.sources.hnx.extract import front_contract
-from nautilus_bridge.backtest.sample_split import sample_window
+from methodica.common.sample_split import sample_window
 
 
 ROOT = Path(__file__).resolve().parents[2]
