@@ -48,7 +48,7 @@ from nautilus_bridge.strategies.directional import DirectionalStrategy
 from nautilus_bridge.strategies.directional import DirectionalStrategyConfig
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[5]
 load_dotenv(ROOT / ".env", override=True)
 DATA_ROOT = Path(os.environ["DATA_ROOT"])
 CATALOG_PATH = DATA_ROOT / "catalog"

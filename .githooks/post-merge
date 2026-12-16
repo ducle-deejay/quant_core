@@ -17,10 +17,19 @@ done
 PUBLISHED_DATA_ROOT=$DATA_ROOT/published
 
 out=$(mktemp -d)
-trap 'rm -rf "$out" src/nautilus_bridge/build src/methodica/build src/market_data/build' EXIT
+trap 'rm -rf "$out" packages/*/build' EXIT
 
 latest_tag() {
     git tag --list "$1-v*" --sort=-v:refname | head -n 1
+}
+
+# Located per ref because a release tag may predate a move of the package
+import_root() {
+    git ls-tree -r --name-only "$1" | sed -n "s#^\(.*\)/$2/__init__\.py\$#\1#p" | head -n 1
+}
+
+project_root() {
+    git ls-tree -r --name-only "$1" | sed -n "s#^\(\(.*/\)*$2\)/pyproject\.toml\$#\1#p" | head -n 1
 }
 
 pin() {
@@ -32,7 +41,7 @@ api_breaks() {
         NF < 3 { print; next }
         {
             module = $1
-            sub(/:[0-9]+$/, "", module); sub(/^src\//, "", module); sub(/\.py$/, "", module)
+            sub(/:[0-9]+$/, "", module); sub(/^(.*\/)?src\//, "", module); sub(/\.py$/, "", module)
             sub(/\/__init__$/, "", module); gsub(/\//, ".", module)
             object = $2
             change = $3
@@ -55,14 +64,18 @@ plan() {
     dir=$2
     tag=$(latest_tag "$package")
     [ -n "$tag" ] || { echo "$package: no $package-v* tag to release from" >&2; exit 1; }
-    git diff --quiet "$tag" HEAD -- "src/$dir" && return 0
+    tag_project=$(project_root "$tag" "$dir")
+    project=$(project_root HEAD "$dir")
+    tag_import=$(import_root "$tag" "$dir")
+    head_import=$(import_root HEAD "$dir")
+    git diff --quiet -M "$tag" HEAD -- "$tag_project" "$project" && return 0
 
     breaking="$out/$package.breaking"
-    git log --format=%B "$tag..HEAD" -- "src/$dir" | sed -n 's/^BREAKING[ -]CHANGE: //p' >"$breaking"
-    before=$(git show "$tag:src/$dir/pyproject.toml" | pin)
-    after=$(pin <"src/$dir/pyproject.toml")
+    git log --format=%B "$tag..HEAD" -- "$tag_project" "$project" | sed -n 's/^BREAKING[ -]CHANGE: //p' >"$breaking"
+    before=$(git show "$tag:$tag_project/pyproject.toml" | pin)
+    after=$(pin <"$project/pyproject.toml")
     [ "$before" = "$after" ] || echo "nautilus-trader ${before:-unpinned} -> ${after:-unpinned}" >>"$breaking"
-    uvx --from griffe==2.4.1 griffe check "$dir" -s src -a "$tag" --no-color >"$out/$dir.griffe" 2>&1 \
+    uvx --from griffe==2.4.1 griffe check "$dir" -s "$head_import" -s "$tag_import" -a "$tag" --no-color >"$out/$dir.griffe" 2>&1 \
         || api_breaks <"$out/$dir.griffe" >>"$breaking"
 
     previous=${tag#"$package-v"}
@@ -70,7 +83,7 @@ plan() {
     rest=${previous#*.}
     minor=${rest%%.*}
     patch=${rest#*.}
-    if [ -s "$breaking" ] || git log --format=%s "$tag..HEAD" -- "src/$dir" | grep -Eq '^[a-z]+(\([^)]*\))?!: '; then
+    if [ -s "$breaking" ] || git log --format=%s "$tag..HEAD" -- "$tag_project" "$project" | grep -Eq '^[a-z]+(\([^)]*\))?!: '; then
         echo "$major.$((minor + 1)).0"
     else
         echo "$major.$minor.$((patch + 1))"
@@ -114,7 +127,7 @@ done
 [ -n "$released" ] || exit 0
 
 uv venv --quiet --python 3.14 "$out/venv"
-uv pip install --quiet --no-sources --python "$out/venv/bin/python" $wheels ./src/market_data pytest
+uv pip install --quiet --no-sources --python "$out/venv/bin/python" $wheels ./packages/market_data pytest
 mkdir -p "$out/data"
 DATA_ROOT="$out/data" "$out/venv/bin/python" -I -m pytest tests -m "not integration" -q -p no:cacheprovider >"$out/smoke.log" 2>&1 \
     || { cat "$out/smoke.log"; echo "release stopped: tests failed on the built wheels, nothing published" >&2; exit 1; }

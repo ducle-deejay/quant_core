@@ -17,7 +17,7 @@ from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClientConfig
 from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeAccount
 
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[7]
 
 
 def main() -> None:

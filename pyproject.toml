@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["src/*"]
+members = ["packages/*"]
 
 [tool.uv.sources]
 market-data = { workspace = true }
@@ -32,7 +32,7 @@ section-order = ["future", "standard-library", "third-party", "nautilus", "first
 nautilus = ["nautilus_trader"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "src/market_data/tests"]
+testpaths = ["tests", "packages/market_data/tests"]
 markers = [
     "integration: full-catalog real-data runs (slower)",
 ]

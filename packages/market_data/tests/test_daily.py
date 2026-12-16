@@ -34,8 +34,8 @@ from market_data.notify import Alert
 from market_data.sources.dnse.load import load_day
 from market_data.sources.hnx.extract import ExchangeDay
 from market_data.sources.dnse.transform import BAR_TYPE
-from market_data.tests.test_dnse_load import INSTRUMENT
-from market_data.tests.test_dnse_load import day_batches
+from tests.test_dnse_load import INSTRUMENT
+from tests.test_dnse_load import day_batches
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import build_continuous_futures_contract
 
 

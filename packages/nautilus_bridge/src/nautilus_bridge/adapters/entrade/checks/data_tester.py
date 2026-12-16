@@ -46,7 +46,7 @@ from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_I
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_SYMBOL
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VENUE
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[7]
 DATA_CLIENT_NAME = "DNSE"
 TRADER_ID = TraderId.from_str("TESTER-001")
 

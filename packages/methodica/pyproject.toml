@@ -14,19 +14,6 @@ dependencies = [
     "tabulate>=0.10.0",
 ]
 
-[tool.setuptools]
-package-dir = { methodica = "." }
-packages = [
-    "methodica",
-    "methodica.alpha_evaluator",
-    "methodica.alpha_miner",
-    "methodica.backtest",
-    "methodica.common",
-    "methodica.core",
-    "methodica.core.dsl",
-    "methodica.instruments",
-]
-
 [tool.setuptools_scm]
 root = "../.."
 tag_regex = "^methodica-v(?P<version>\\d+\\.\\d+\\.\\d+)$"

@@ -18,8 +18,3 @@ dependencies = [
     "truststore>=0.10.4",
     "websockets>=16.0",
 ]
-
-[tool.setuptools.packages.find]
-where = [".."]
-include = ["market_data*"]
-exclude = ["market_data.tests*"]

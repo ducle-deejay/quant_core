@@ -520,7 +520,7 @@ wheels = [
 [[package]]
 name = "market-data"
 version = "0.1.0"
-source = { editable = "src/market_data" }
+source = { editable = "packages/market_data" }
 dependencies = [
     { name = "dnse-sdk-openapi" },
     { name = "nautilus-bridge" },
@@ -537,7 +537,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dnse-sdk-openapi", specifier = ">=2.0.0" },
-    { name = "nautilus-bridge", editable = "src/nautilus_bridge" },
+    { name = "nautilus-bridge", editable = "packages/nautilus_bridge" },
     { name = "nautilus-trader", specifier = "==2.0.0rc10" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pyarrow" },
@@ -562,7 +562,7 @@ wheels = [
 
 [[package]]
 name = "methodica"
-source = { editable = "src/methodica" }
+source = { editable = "packages/methodica" }
 dependencies = [
     { name = "deap" },
     { name = "pandas" },
@@ -672,7 +672,7 @@ wheels = [
 
 [[package]]
 name = "nautilus-bridge"
-source = { editable = "src/nautilus_bridge" }
+source = { editable = "packages/nautilus_bridge" }
 dependencies = [
     { name = "dnse-sdk-openapi" },
     { name = "methodica" },
@@ -690,7 +690,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dnse-sdk-openapi", specifier = ">=2.0.0" },
-    { name = "methodica", editable = "src/methodica" },
+    { name = "methodica", editable = "packages/methodica" },
     { name = "msgpack", specifier = ">=1.2.1" },
     { name = "nautilus-trader", extras = ["visualization"], specifier = "==2.0.0rc10" },
     { name = "paho-mqtt", specifier = ">=2.1.0" },
