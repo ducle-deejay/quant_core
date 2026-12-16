@@ -98,13 +98,21 @@ def deflated_sharpe(returns, expected_max):
 
 
 def alpha_metrics(
-    signal, fwd_ret, close, horizon, multiplier, cost_per_contract, pool, market
+    signal,
+    fwd_ret,
+    close,
+    horizon,
+    multiplier,
+    cost_per_contract,
+    pool,
+    market,
+    timeframe="1-MINUTE",
 ):
     oriented = (signal * np.sign(ic(signal, fwd_ret))).reindex(close.index)
     net = forecast_statistics(
         oriented,
         close,
-        bars_per_day("1-MINUTE", market.sessions),
+        bars_per_day(timeframe, market.sessions),
         multiplier,
         cost_per_contract,
         horizon_bars=horizon,

@@ -12,11 +12,13 @@ from methodica.core.signal_processor import compute_signal
 from methodica.core.signal_processor import standardize
 
 
-def run_alpha_evaluator(*, instrument_id, alphas, horizon=10, pool=None, **market_params):
+def run_alpha_evaluator(
+    *, instrument_id, alphas, timeframe="1-MINUTE", horizon=10, pool=None, **market_params
+):
     instrument = load_instrument(instrument_id)
     multiplier = instrument["multiplier"]
     market = load_market(instrument_id)
-    bars = session_bars(load_bars(instrument_id), "1-MINUTE", market.sessions)
+    bars = session_bars(load_bars(instrument_id), timeframe, market.sessions)
     cost, _ = market.trading_costs(instrument, bars.close, **market_params)
 
     in_fit, fwd_ret = fit_target(bars, horizon)
@@ -36,7 +38,7 @@ def run_alpha_evaluator(*, instrument_id, alphas, horizon=10, pool=None, **marke
         signal = standardize(compute_signal(expression, bars), in_fit)[in_fit]
         others = pool_signals.drop(columns=name, errors="ignore") if pool else None
         metrics[name] = alpha_metrics(
-            signal, fwd_ret, bars.close, horizon, multiplier, cost, others, market
+            signal, fwd_ret, bars.close, horizon, multiplier, cost, others, market, timeframe
         )
     metrics = pd.DataFrame(metrics).T
     analyze(metrics, *sample_window("FIT"))
