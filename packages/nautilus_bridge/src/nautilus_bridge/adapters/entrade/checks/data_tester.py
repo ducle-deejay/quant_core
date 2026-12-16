@@ -19,15 +19,13 @@ from __future__ import annotations
 
 import argparse
 import os
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from nautilus_trader.common import Environment
-from nautilus_trader.common import LogLevel
-from nautilus_trader.config import LiveNodeConfig
-from nautilus_trader.config import LoggerConfig
 from nautilus_trader.live import LiveNode
 from nautilus_trader.model import BarType
 from nautilus_trader.model import ClientId
@@ -45,6 +43,7 @@ from nautilus_bridge.adapters.entrade.factories import DnseLiveDataClientFactory
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_ID
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_SYMBOL
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VENUE
+
 
 ROOT = Path(__file__).resolve().parents[7]
 DATA_CLIENT_NAME = "DNSE"

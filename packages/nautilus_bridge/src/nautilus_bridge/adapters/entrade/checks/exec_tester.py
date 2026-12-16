@@ -21,8 +21,10 @@ Two modes:
   CancelAllOrders sweep, QueryAccount — then shuts the node down.
 
 Usage:
-    uv run python -m nautilus_bridge.adapters.entrade.checks.exec_tester                 # dry run: commands are built but not sent
-    uv run python -m nautilus_bridge.adapters.entrade.checks.exec_tester --live-orders   # submit real (demo) orders
+    uv run python -m nautilus_bridge.adapters.entrade.checks.exec_tester
+        dry run: commands are built but not sent
+    uv run python -m nautilus_bridge.adapters.entrade.checks.exec_tester --live-orders
+        submit real (demo) orders
     uv run python -m nautilus_bridge.adapters.entrade.checks.exec_tester --live-orders --sweep
 Env: API_KEY, API_SECRET, ENTRADE_USERNAME, ENTRADE_PASSWORD, optional ENTRADE_INVESTOR_ID.
 """
@@ -30,14 +32,15 @@ Env: API_KEY, API_SECRET, ENTRADE_USERNAME, ENTRADE_PASSWORD, optional ENTRADE_I
 from __future__ import annotations
 
 import argparse
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from nautilus_trader.common import Environment
-from nautilus_trader.config import LiveNodeConfig
 from nautilus_trader.live import LiveNode
 from nautilus_trader.model import AccountId
 from nautilus_trader.model import ClientId
@@ -50,17 +53,18 @@ from nautilus_trader.model import TraderId
 from nautilus_trader.testkit import ExecTesterConfig
 from nautilus_trader.trading import Strategy
 
+from nautilus_bridge.adapters.entrade.api.contracts import resolve_active_contract
+from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeAccount
 from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClient
 from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClientConfig
-from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeAccount
 from nautilus_bridge.adapters.entrade.api.entrade_api import investor_id_from_token
-from nautilus_bridge.adapters.entrade.api.contracts import resolve_active_contract
 from nautilus_bridge.adapters.entrade.config import DnseDataClientConfig
 from nautilus_bridge.adapters.entrade.config import EntradeExecClientConfig
 from nautilus_bridge.adapters.entrade.factories import DnseLiveDataClientFactory
 from nautilus_bridge.adapters.entrade.factories import EntradeLiveExecClientFactory
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import CONTINUOUS_SYMBOL
 from nautilus_bridge.instruments.derivatives.futures.vn30f1m import VENUE
+
 
 ROOT = Path(__file__).resolve().parents[7]
 CLIENT_NAME = "DNSE"
@@ -148,7 +152,9 @@ class CapabilitySweepStrategy(Strategy):
             return
         self._pending = True
         self._mtl_order = self.order_factory.market_to_limit(
-            self._contract_id, OrderSide.BUY, Quantity.from_str(ORDER_QTY),
+            self._contract_id,
+            OrderSide.BUY,
+            Quantity.from_str(ORDER_QTY),
         )
         self.submit_order(self._mtl_order)
         self.clock.set_timer(
@@ -171,21 +177,27 @@ class CapabilitySweepStrategy(Strategy):
             self._step = 1
             print(f"SWEEP mtl resolved position={self._position}")
             self._pending = True
-            self.submit_order(self.order_factory.market(
-                self._contract_id, OrderSide.BUY, Quantity.from_str(ORDER_QTY),
-                time_in_force=TimeInForce.FOK,
-            ))
+            self.submit_order(
+                self.order_factory.market(
+                    self._contract_id,
+                    OrderSide.BUY,
+                    Quantity.from_str(ORDER_QTY),
+                    time_in_force=TimeInForce.FOK,
+                )
+            )
         elif self._step == 1:
             self._step = 2
             print(f"SWEEP mok resolved position={self._position}")
             if self._position != 0:
                 self._pending = True
-                self.submit_order(self.order_factory.market(
-                    self._contract_id,
-                    OrderSide.SELL if self._position > 0 else OrderSide.BUY,
-                    Quantity.from_str(str(abs(self._position))),
-                    time_in_force=TimeInForce.IOC,
-                ))
+                self.submit_order(
+                    self.order_factory.market(
+                        self._contract_id,
+                        OrderSide.SELL if self._position > 0 else OrderSide.BUY,
+                        Quantity.from_str(str(abs(self._position))),
+                        time_in_force=TimeInForce.IOC,
+                    )
+                )
             else:
                 self._advance()
         elif self._step == 2:
@@ -226,12 +238,14 @@ class CapabilitySweepStrategy(Strategy):
     def on_stop(self) -> None:
         self.cancel_all_orders(self._contract_id)
         if self._position != 0:
-            self.submit_order(self.order_factory.market(
-                self._contract_id,
-                OrderSide.SELL if self._position > 0 else OrderSide.BUY,
-                Quantity.from_str(str(abs(self._position))),
-                time_in_force=TimeInForce.IOC,
-            ))
+            self.submit_order(
+                self.order_factory.market(
+                    self._contract_id,
+                    OrderSide.SELL if self._position > 0 else OrderSide.BUY,
+                    Quantity.from_str(str(abs(self._position))),
+                    time_in_force=TimeInForce.IOC,
+                )
+            )
         for line in self._events:
             print(line)
         print(f"SWEEP final position={self._position}")

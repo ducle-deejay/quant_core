@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
+
 ROOT = Path(__file__).resolve().parents[5]
 load_dotenv(ROOT / ".env")
 LOG_FILE = Path(os.environ["DATA_ROOT"]) / "logs" / "live" / "supervisor.log"

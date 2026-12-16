@@ -11,10 +11,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClient
-from nautilus_bridge.adapters.entrade.api.entrade_api import investor_id_from_token
-from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClientConfig
 from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeAccount
+from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClient
+from nautilus_bridge.adapters.entrade.api.entrade_api import EntradeClientConfig
+from nautilus_bridge.adapters.entrade.api.entrade_api import investor_id_from_token
 
 
 ROOT = Path(__file__).resolve().parents[7]
@@ -63,8 +63,11 @@ def main() -> None:
 
     investor_id = investor_id_from_token(token)
     print("RESULT: AUTH OK")
-    print(f"ENTRADE_INVESTOR_ID={investor_id}" if investor_id else
-          "ENTRADE_INVESTOR_ID=<not found in token>")
+    print(
+        f"ENTRADE_INVESTOR_ID={investor_id}"
+        if investor_id
+        else "ENTRADE_INVESTOR_ID=<not found in token>"
+    )
 
 
 if __name__ == "__main__":
