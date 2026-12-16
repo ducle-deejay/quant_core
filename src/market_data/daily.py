@@ -273,7 +273,7 @@ def _append_files(directory: Path, files: list[Path]) -> None:
     target = directory / f"{_file_timestamp(_file_interval(files[0])[0])}_{_file_timestamp(_file_interval(files[-1])[1])}.parquet"
     temporary = directory / f".{target.name}.tmp"
     compression = first.metadata.row_group(0).column(0).compression.lower()
-    with pq.ParquetWriter(temporary, first.schema_arrow, compression=compression) as writer:
+    with pq.ParquetWriter(temporary, first.schema_arrow, compression=compression, use_compliant_nested_type=False) as writer:
         for index in range(first.num_row_groups):
             row_group = first.read_row_group(index)
             writer.write_table(row_group, row_group_size=row_group.num_rows)
