@@ -43,6 +43,7 @@ from market_data.daily import run_attempt
 from market_data.logs import configure as configure_logging
 from market_data.logs import fields
 from market_data.logs import stage
+from market_data.notify import ALERTED_EXIT_CODE
 from market_data.notify import DiscordWebhook
 from market_data.notify import send_alert
 from market_data.sources import ETLStageError
@@ -99,7 +100,7 @@ def ingest(notifier: DiscordWebhook | None, now: datetime, day: date | None, log
         error = RuntimeError("API_KEY and API_SECRET must be defined in .env")
         logger.error("startup failed %s", fields(error=error))
         send_alert(notifier, alert_startup_failed(error, str(log_path)), raise_on_error=True)
-        return 1
+        return ALERTED_EXIT_CODE
     client_factory = dnse_client_factory(api_key, api_secret)
 
     if day:
@@ -117,7 +118,7 @@ def ingest(notifier: DiscordWebhook | None, now: datetime, day: date | None, log
             logger.exception("day selection failed %s", fields(error=f"{type(error).__name__}: {error}"))
             failure = ETLStageError(source="Pipeline", stage="day selection", cause=error)
             send_alert(notifier, alert_failed("Data pipeline", failure, attempt, str(log_path)), raise_on_error=True)
-            return 1
+            return ALERTED_EXIT_CODE
     logger.info("days to ingest %s", fields(days=",".join(str(current) for current in days) or "none"))
 
     ingested = failed = 0
@@ -157,7 +158,7 @@ def ingest(notifier: DiscordWebhook | None, now: datetime, day: date | None, log
             published=published,
         ),
     )
-    return 1 if failed or (ingested and not published) else 0
+    return ALERTED_EXIT_CODE if failed or (ingested and not published) else 0
 
 
 def audit(notifier: DiscordWebhook | None, now: datetime, day: date | None, log_path: Path) -> int:
@@ -175,7 +176,7 @@ def audit(notifier: DiscordWebhook | None, now: datetime, day: date | None, log_
         # An audit that cannot decide which days to read must still alert
         audit_logger.exception("day selection failed %s", fields(error=f"{type(error).__name__}: {error}"))
         send_alert(notifier, _missing_alert(day or now.date(), None, error, log_path))
-        return 1
+        return ALERTED_EXIT_CODE
 
     matched = missing = differs = unchecked = 0
     for current in days:
@@ -232,7 +233,7 @@ def audit(notifier: DiscordWebhook | None, now: datetime, day: date | None, log_
         if brokers:
             send_alert(notifier, alert_brokers_differ(current, brokers, str(log_path)))
     logger.info("run finished %s", fields(matched=matched, differs=differs, unchecked=unchecked, missing=missing))
-    return 1 if missing else 0
+    return ALERTED_EXIT_CODE if missing else 0
 
 
 def schedule() -> None:
@@ -246,7 +247,15 @@ def schedule() -> None:
         path = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
         payload = {
             "Label": label,
-            "ProgramArguments": [sys.executable, str(Path(__file__).resolve()), command],
+            "ProgramArguments": [
+                "/bin/sh",
+                str(Path(__file__).resolve().with_name("alert_on_crash.sh")),
+                str(ALERTED_EXIT_CODE),
+                str(LAUNCHD_LOG_DIR / f"{command}.err.log"),
+                sys.executable,
+                str(Path(__file__).resolve()),
+                command,
+            ],
             # launchd.plist(5): Weekday takes one integer (1 = Monday), so each weekday is its own interval
             "StartCalendarInterval": [
                 {"Hour": hour, "Minute": minute, "Weekday": weekday}

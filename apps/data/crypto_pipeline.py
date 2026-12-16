@@ -24,6 +24,7 @@ from market_data.daily import run_attempt
 from market_data.daily import run_fields
 from market_data.logs import configure as configure_logging
 from market_data.logs import fields
+from market_data.notify import ALERTED_EXIT_CODE
 from market_data.notify import GREEN
 from market_data.notify import RED
 from market_data.notify import YELLOW
@@ -85,7 +86,7 @@ def main() -> None:
         logger.exception("run failed %s", fields(error=f"{type(error).__name__}: {error}"))
         run = run_fields(started, datetime.now(LOCAL_TIMEZONE))
         send_alert(notifier, alert_failed("Crypto data pipeline", error, attempt, str(log_path), run))
-        sys.exit(1)
+        sys.exit(ALERTED_EXIT_CODE)
     logger.info(
         "run finished %s",
         fields(ingested=len(report.ingested), not_published=len(report.not_published), failed=len(report.failed)),
@@ -93,14 +94,22 @@ def main() -> None:
     if report.ingested or report.failed or report.not_published:
         run = run_fields(started, datetime.now(LOCAL_TIMEZONE))
         send_alert(notifier, alert_ingested(report, start, end, run, attempt, log_path))
-    sys.exit(1 if report.failed else 0)
+    sys.exit(ALERTED_EXIT_CODE if report.failed else 0)
 
 
 def schedule() -> None:
     path = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
     payload = {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(Path(__file__).resolve()), "ingest"],
+        "ProgramArguments": [
+            "/bin/sh",
+            str(Path(__file__).resolve().with_name("alert_on_crash.sh")),
+            str(ALERTED_EXIT_CODE),
+            str(LAUNCHD_LOG_DIR / f"{JOB}.err.log"),
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "ingest",
+        ],
         "StartCalendarInterval": [{"Hour": RUN_AT.hour, "Minute": RUN_AT.minute}],
         "WorkingDirectory": str(ROOT),
         "StandardOutPath": str(LAUNCHD_LOG_DIR / f"{JOB}.out.log"),

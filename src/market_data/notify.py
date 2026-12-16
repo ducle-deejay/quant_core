@@ -11,6 +11,7 @@ import requests
 GREEN = 0x2ECC71
 YELLOW = 0xF1C40F
 RED = 0xE74C3C
+ALERTED_EXIT_CODE = 3
 FIELD_VALUE_LIMIT = 1024  # Discord docs, docs.discord.com/developers/resources/message, "Embed Limits"
 LOG_LEVELS = {GREEN: logging.INFO, YELLOW: logging.WARNING, RED: logging.ERROR}
 logger = logging.getLogger("Pipeline")
